@@ -10,7 +10,10 @@
           <v-expansion-panels focusable class="mb-4">
             <v-expansion-panel>
               <v-expansion-panel-header class="font-weight-bold">
-                <span><v-icon left color="#ffb347">mdi-calculator-variant</v-icon> Scoring Formula &amp; Point Calculation</span>
+                <div class="d-flex align-center pr-2">
+                  <v-icon color="#ffb347" class="mr-3 flex-shrink-0">mdi-calculator-variant</v-icon>
+                  <span style="line-height: 1.35;">Scoring Formula &amp; Point Calculation</span>
+                </div>
               </v-expansion-panel-header>
               <v-expansion-panel-content class="pt-3">
                 <ul>
@@ -33,7 +36,10 @@
 
             <v-expansion-panel>
               <v-expansion-panel-header class="font-weight-bold">
-                <span><v-icon left color="#ffb347">mdi-gavel</v-icon> Voting Rules &amp; Eligibility Criteria</span>
+                <div class="d-flex align-center pr-2">
+                  <v-icon color="#ffb347" class="mr-3 flex-shrink-0">mdi-gavel</v-icon>
+                  <span style="line-height: 1.35;">Voting Rules &amp; Eligibility Criteria</span>
+                </div>
               </v-expansion-panel-header>
               <v-expansion-panel-content class="pt-3">
                 <h4 class="mb-1">Candidate Eligibility</h4>
