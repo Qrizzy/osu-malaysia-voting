@@ -2,21 +2,18 @@
   <v-row class="about">
     <v-col cols="12" sm="10" offset-sm="1" md="8" offset-md="2" lg="6" offset-lg="3">
       <v-card>
-        <v-img height="100px" src="https://cdn.vuetifyjs.com/images/cards/docks.jpg">
-          <v-overlay class="align-end justify-start" absolute color="#000000" opacity="0.8">
-            <v-card-title>About the Malaysian voting</v-card-title>
-          </v-overlay>
-        </v-img>
+        <v-img :aspect-ratio="1280 / 400" src="../assets/banner.png" alt="osu! Malaysia Top 15 Voting banner"></v-img>
+        <v-card-title>About the Malaysian voting</v-card-title>
 
         <v-card-subtitle class="pb-0">Short summary</v-card-subtitle>
         <v-card-text class="text--primary">
           The osu! Malaysia Top Players Archive preserves every annual community poll since 2014 to celebrate the best performing Malaysian osu! players each year. Voting for 2026 is hosted on
-          <a href="https://omy.sh145.site" target="_blank" rel="noopener noreferrer" class="pink--text text--accent-2 font-weight-bold">omy.sh145.site</a>, and once voting closes, this site will showcase the official <b>2026 Top 15</b> placements (with no honorable mentions).
+          <a href="https://omy.sh145.site" target="_blank" rel="noopener noreferrer" class="orange--text text--lighten-2 font-weight-bold">omy.sh145.site</a>, and once voting closes, this site will showcase the official <b>2026 Top 15</b> placements (with no honorable mentions).
 
           <v-expansion-panels focusable class="my-6">
             <v-expansion-panel>
               <v-expansion-panel-header class="font-weight-bold">
-                <span><v-icon left color="red">mdi-calculator-variant</v-icon> Scoring Formula &amp; Point Calculation</span>
+                <span><v-icon left color="#ffb347">mdi-calculator-variant</v-icon> Scoring Formula &amp; Point Calculation</span>
               </v-expansion-panel-header>
               <v-expansion-panel-content class="pt-3">
                 <ul>
@@ -39,7 +36,7 @@
 
             <v-expansion-panel>
               <v-expansion-panel-header class="font-weight-bold">
-                <span><v-icon left color="amber">mdi-gavel</v-icon> Voting Rules &amp; Eligibility Criteria</span>
+                <span><v-icon left color="#ffb347">mdi-gavel</v-icon> Voting Rules &amp; Eligibility Criteria</span>
               </v-expansion-panel-header>
               <v-expansion-panel-content class="pt-3">
                 <h4 class="mb-1">Candidate Eligibility</h4>
@@ -64,7 +61,7 @@
                   <li>You can freely change and update your votes on the website throughout the voting phase. The voting section will close automatically at the deadline.</li>
                 </ul>
 
-                <v-alert dense outlined type="info" class="mt-3 mb-0 caption">
+                <v-alert dense outlined type="info" color="#ffb347" class="mt-3 mb-0 caption">
                   We reserve the right to veto any votes that do not abide by the rules stated above. Should there be any rule changes, a notification will be sent to the osu! Malaysia Discord Server. For inquiries, please contact <b>qrizzy</b> on Discord.
                 </v-alert>
               </v-expansion-panel-content>
@@ -73,9 +70,9 @@
 
           <v-divider class="mt-6"></v-divider>
           <v-timeline dense>
-            <v-timeline-item fill-dot large color="red" class="font-weight-bold">
+            <v-timeline-item fill-dot large color="#ffb347" class="font-weight-bold">
               <template v-slot:icon>
-                <v-icon class="text-h3">mdi-information</v-icon>
+                <v-icon class="text-h3" color="#1a1a1a">mdi-information</v-icon>
               </template>
 
               <v-row>
@@ -83,15 +80,15 @@
               </v-row>
             </v-timeline-item>
 
-            <v-timeline-item color="green">
+            <v-timeline-item color="#ffb347">
               <v-row>
-                <v-col cols="12" sm="3" class="pb-0 pb-sm-3"><b>30.11.26</b></v-col>
+                <v-col cols="12" sm="3" class="pb-0 pb-sm-3"><b>01.12.26</b></v-col>
                 <v-col cols="12" sm="9" class="pt-1 pt-sm-3">Voting opens</v-col>
               </v-row>
             </v-timeline-item>
-            <v-timeline-item color="yellow">
+            <v-timeline-item color="#fed673">
               <v-row>
-                <v-col cols="12" sm="3" class="pb-0 pb-sm-3"><b>30.12.26</b></v-col>
+                <v-col cols="12" sm="3" class="pb-0 pb-sm-3"><b>31.12.26</b></v-col>
                 <v-col cols="12" sm="9" class="pt-1 pt-sm-3">Voting ends</v-col>
               </v-row>
             </v-timeline-item>

@@ -32,7 +32,7 @@
             x-small
             outlined
             rounded
-            color="#ff66aa"
+            color="#ffb347"
             class="mr-1 text-none font-weight-bold"
             :to="`/${resultYear}/${user.rank}`"
           >

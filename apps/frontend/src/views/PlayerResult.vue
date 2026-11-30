@@ -68,7 +68,7 @@
             v-if="!userInteracted"
             class="intro-audio-hint caption grey--text text--lighten-1 d-flex align-center"
           >
-            <v-icon x-small color="pink lighten-2" class="mr-1">mdi-volume-high</v-icon>
+            <v-icon x-small color="orange lighten-2" class="mr-1">mdi-volume-high</v-icon>
             Click anywhere or Skip Intro to enable audio
           </div>
         </transition>
@@ -84,7 +84,7 @@
       >
         <span class="side-nav-rank font-weight-black">#{{ nextLowerPlacement }}</span>
         <div class="side-nav-circle d-flex align-center justify-center">
-          <v-icon size="28" color="white">mdi-chevron-left</v-icon>
+          <v-icon size="28" color="#1a1a1a">mdi-chevron-left</v-icon>
         </div>
       </button>
     </aside>
@@ -97,7 +97,7 @@
       >
         <span class="side-nav-rank font-weight-black">#{{ nextHigherPlacement }}</span>
         <div class="side-nav-circle d-flex align-center justify-center">
-          <v-icon size="28" color="white">mdi-chevron-right</v-icon>
+          <v-icon size="28" color="#1a1a1a">mdi-chevron-right</v-icon>
         </div>
       </button>
     </aside>
@@ -138,7 +138,7 @@
           <div class="text-h5 text-sm-h4 font-weight-bold grey--text text--lighten-2">
             {{ player.countryRank }}
           </div>
-          <div class="text-subtitle-1 text-sm-h6 pink--text text--accent-2 font-weight-medium">
+          <div class="text-subtitle-1 text-sm-h6 orange--text text--lighten-2 font-weight-medium">
             {{ player.votes }}
           </div>
         </div>
@@ -196,7 +196,7 @@
                 viewBox="0 0 16 16"
                 width="14"
                 height="14"
-                fill="#ff66aa"
+                fill="#ffb347"
                 aria-hidden="true"
               >
                 <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2zm0 2.6a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z"/>
@@ -211,7 +211,7 @@
 
           <!-- Play overlay icon if paused -->
           <div v-if="!videoPlaying" class="video-center-play flex-column" @click="toggleVideoPlay">
-            <v-btn fab large color="pink" dark class="elevation-8">
+            <v-btn fab large color="#ffb347" light class="elevation-8">
               <v-icon large>mdi-play</v-icon>
             </v-btn>
             <div
@@ -237,7 +237,7 @@
               :max="videoDuration || 100"
               hide-details
               dense
-              color="pink"
+              color="#ffb347"
               track-color="rgba(255,255,255,0.2)"
               class="mx-2"
               @change="seekVideo"
@@ -255,7 +255,7 @@
                 :step="0.05"
                 hide-details
                 dense
-                color="pink"
+                color="#ffb347"
                 track-color="rgba(255,255,255,0.2)"
                 class="video-volume-slider mx-1"
                 @input="onVideoVolumeChange"
@@ -295,7 +295,9 @@
           :key="r.id"
           x-small
           rounded
-          :color="idx === activeClipIndex ? 'pink' : 'grey darken-3'"
+          :color="idx === activeClipIndex ? '#ffb347' : 'grey darken-3'"
+          :light="idx === activeClipIndex"
+          :dark="idx !== activeClipIndex"
           class="mx-1 my-1 text-none"
           @click="selectClip(idx)"
         >
@@ -312,8 +314,9 @@
           <v-btn
             fab
             x-small
-            :color="commentaryPlaying ? 'pink' : 'grey darken-3'"
-            class="white--text mr-3 mic-toggle-btn elevation-3 flex-shrink-0"
+            :color="commentaryPlaying ? '#ffb347' : 'grey darken-3'"
+            :class="commentaryPlaying ? 'black--text' : 'white--text'"
+            class="mr-3 mic-toggle-btn elevation-3 flex-shrink-0"
             @click="toggleCommentary"
             :title="commentaryPlaying ? 'Pause commentary' : 'Play commentary'"
           >
@@ -327,7 +330,7 @@
             </div>
             <div class="subtitle-2 font-weight-bold white--text d-flex align-center" @click="toggleCommentary" style="cursor: pointer;">
               {{ commentatorName }}
-              <v-chip x-small color="pink" class="ml-2 font-weight-bold" v-if="commentaryPlaying" style="height: 16px; font-size: 0.65rem;">
+              <v-chip x-small light color="#ffb347" class="ml-2 font-weight-bold" v-if="commentaryPlaying" style="height: 16px; font-size: 0.65rem;">
                 Speaking
               </v-chip>
             </div>
@@ -343,7 +346,7 @@
               :max="commentaryDuration || 51"
               hide-details
               dense
-              color="pink"
+              color="#ffb347"
               track-color="rgba(255,255,255,0.2)"
               class="commentary-seek-slider my-0"
               @change="seekCommentary"
@@ -371,7 +374,7 @@
               :step="0.05"
               hide-details
               dense
-              color="pink"
+              color="#ffb347"
               track-color="rgba(255,255,255,0.2)"
               class="commentary-volume-slider mx-1"
               @input="onCommentaryVolumeChange"
@@ -403,8 +406,8 @@
           :key="'map-' + idx"
           rounded
           outlined
-          :color="activeClipIndex === idx ? 'pink' : 'white'"
-          class="mx-2 my-1 text-none font-weight-bold beatmap-link-btn"
+          :color="activeClipIndex === idx ? '#ffb347' : 'white'"
+          :class="['mx-2 my-1 text-none font-weight-bold beatmap-link-btn', { 'beatmap-link-btn--active': activeClipIndex === idx }]"
           :href="r.mapUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -427,7 +430,7 @@
         <v-btn
           rounded
           outlined
-          color="#ff66aa"
+          color="#ffb347"
           class="mx-2 my-1 text-none font-weight-bold"
           :href="skinLink"
           target="_blank"
@@ -548,7 +551,7 @@
                     {{ voterRemarks[0].username }}
                   </span>
                   <span class="mx-2 grey--text text--lighten-1">•</span>
-                  <span class="pink--text text--lighten-2 font-weight-medium caption text-sm-body-2">
+                  <span class="orange--text text--lighten-2 font-weight-medium caption text-sm-body-2">
                     Voted #{{ voterRemarks[0].ranking }}
                   </span>
                 </div>
@@ -558,8 +561,8 @@
                 </p>
 
                 <div class="text-right">
-                  <span class="caption pink--text text--lighten-3 font-weight-bold">
-                    Click to view all {{ voterRemarks.length }} remarks <v-icon x-small color="pink lighten-3">mdi-chevron-down</v-icon>
+                  <span class="caption orange--text text--lighten-3 font-weight-bold">
+                    Click to view all {{ voterRemarks.length }} remarks <v-icon x-small color="orange lighten-3">mdi-chevron-down</v-icon>
                   </span>
                 </div>
               </div>
@@ -589,7 +592,7 @@
                         {{ remark.username }}
                       </span>
                       <span class="mx-2 grey--text text--lighten-1">•</span>
-                      <span class="pink--text text--lighten-2 font-weight-medium caption text-sm-body-2">
+                      <span class="orange--text text--lighten-2 font-weight-medium caption text-sm-body-2">
                         Voted #{{ remark.ranking }}
                       </span>
                     </div>
@@ -625,7 +628,7 @@
         class="autoplay-unlock-banner d-flex align-center px-4 py-2 elevation-8"
         @click.stop="unlockAllMediaFromGesture"
       >
-        <v-icon small color="pink accent-2" class="mr-2">
+        <v-icon small color="orange lighten-2" class="mr-2">
           {{ videoAutoplayBlocked ? 'mdi-play-circle' : 'mdi-volume-off' }}
         </v-icon>
         <span class="caption text-sm-body-2 font-weight-medium white--text">
@@ -1453,7 +1456,7 @@
   left: 50%;
   transform: translateX(-50%);
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 102, 170, 0.3);
+  border: 1px solid rgba(255, 179, 71, 0.3);
   border-radius: 999px;
   padding: 6px 14px;
   pointer-events: none;
@@ -1496,7 +1499,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 4px dashed #ff66aa;
+  border: 4px dashed #ffb347;
   animation: spin 10s linear infinite;
 }
 
@@ -1566,7 +1569,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 3px dashed #ff66aa;
+  border: 3px dashed #ffb347;
   animation: spin 12s linear infinite;
 }
 
@@ -1577,7 +1580,7 @@
 }
 
 .player-avatar-square {
-  border: 2px solid rgba(255, 102, 170, 0.5);
+  border: 2px solid rgba(255, 179, 71, 0.5);
 }
 
 /* SCREEN EDGE PLACEMENT NAVIGATION (MOST LEFT & MOST RIGHT) */
@@ -1601,7 +1604,7 @@
   background: rgba(22, 20, 28, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 2px solid rgba(255, 102, 170, 0.45);
+  border: 2px solid rgba(255, 179, 71, 0.45);
   border-radius: 30px;
   padding: 10px 8px;
   cursor: pointer;
@@ -1615,16 +1618,16 @@
 }
 
 .side-nav-pill:hover {
-  background: rgba(36, 26, 42, 0.95);
-  border-color: #ff66aa;
-  box-shadow: 0 0 24px rgba(255, 102, 170, 0.6);
+  background: rgba(42, 34, 22, 0.95);
+  border-color: #ffb347;
+  box-shadow: 0 0 24px rgba(255, 179, 71, 0.6);
   transform: scale(1.12);
 }
 
 .side-nav-rank {
   font-size: 0.78rem;
   font-weight: 800;
-  color: #ff80bf;
+  color: #ffcc80;
   letter-spacing: 0.5px;
   margin-bottom: 4px;
   line-height: 1;
@@ -1634,14 +1637,14 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #ff66aa;
-  box-shadow: 0 2px 10px rgba(255, 102, 170, 0.45);
+  background: #ffb347;
+  box-shadow: 0 2px 10px rgba(255, 179, 71, 0.45);
   transition: all 0.2s ease;
 }
 
 .side-nav-pill:hover .side-nav-circle {
-  background: #ff3388;
-  box-shadow: 0 0 16px rgba(255, 102, 170, 0.9);
+  background: #ff9f1c;
+  box-shadow: 0 0 16px rgba(255, 179, 71, 0.9);
 }
 
 @media (max-width: 600px) {
@@ -1713,7 +1716,7 @@
 .side-preview-card:hover {
   opacity: 0.95;
   transform: scale(1.05);
-  border-color: #ff66aa;
+  border-color: #ffb347;
 }
 
 .side-preview-video {
@@ -1761,7 +1764,7 @@
 
 .video-autoplay-hint {
   background: rgba(18, 18, 24, 0.85);
-  border: 1px solid rgba(255, 102, 170, 0.6);
+  border: 1px solid rgba(255, 179, 71, 0.6);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
@@ -1775,18 +1778,18 @@
   background: rgba(24, 22, 32, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1.5px solid #ff66aa;
+  border: 1.5px solid #ffb347;
   border-radius: 999px;
   cursor: pointer;
   outline: none;
   max-width: calc(100vw - 32px);
   white-space: nowrap;
-  animation: pulsePinkBorder 2.2s ease-in-out infinite;
+  animation: pulseAccentBorder 2.2s ease-in-out infinite;
   transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
 .autoplay-unlock-banner:hover {
-  background: rgba(40, 26, 46, 0.98);
+  background: rgba(44, 34, 20, 0.98);
   transform: translateX(-50%) scale(1.03);
 }
 
@@ -1799,12 +1802,12 @@
   }
 }
 
-@keyframes pulsePinkBorder {
+@keyframes pulseAccentBorder {
   0%, 100% {
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65), 0 0 0 0 rgba(255, 102, 170, 0.45);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65), 0 0 0 0 rgba(255, 179, 71, 0.45);
   }
   50% {
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.75), 0 0 18px 2px rgba(255, 102, 170, 0.65);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.75), 0 0 18px 2px rgba(255, 179, 71, 0.65);
   }
 }
 
@@ -1838,7 +1841,7 @@
 
 .commentator-audio-bar {
   background: #1b1b22;
-  border: 1px solid rgba(255, 102, 170, 0.25);
+  border: 1px solid rgba(255, 179, 71, 0.25);
   border-radius: 8px;
 }
 
@@ -1864,7 +1867,7 @@
 
 .script-scroll-box {
   background: #1b1b22;
-  border: 1px solid rgba(255, 102, 170, 0.2);
+  border: 1px solid rgba(255, 179, 71, 0.2);
   border-radius: 8px;
   max-height: 80px;
   overflow-y: auto;
@@ -1886,11 +1889,11 @@
   border-radius: 4px;
 }
 .script-scroll-box::-webkit-scrollbar-thumb {
-  background: rgba(255, 102, 170, 0.5);
+  background: rgba(255, 179, 71, 0.5);
   border-radius: 4px;
 }
 .script-scroll-box::-webkit-scrollbar-thumb:hover {
-  background: #ff66aa;
+  background: #ffb347;
 }
 
 /* MAP & SKIN PILLS */
@@ -1907,8 +1910,9 @@
   border-color: rgba(255, 255, 255, 0.4) !important;
 }
 
+.beatmap-link-btn--active,
 .beatmap-link-btn:hover {
-  border-color: #ff66aa !important;
+  border-color: #ffb347 !important;
 }
 
 .osu-mode-icon {
@@ -1940,8 +1944,8 @@
 
 .top-play-card:hover {
   transform: translateY(-2px);
-  border-color: #ff66aa;
-  box-shadow: 0 4px 18px rgba(255, 102, 170, 0.32);
+  border-color: #ffb347;
+  box-shadow: 0 4px 18px rgba(255, 179, 71, 0.32);
 }
 
 .top-play-card-bg {
@@ -2055,9 +2059,9 @@
   font-size: 0.78rem;
   padding: 2px 8px;
   border-radius: 5px;
-  background: rgba(24, 14, 24, 0.85);
-  border: 1px solid rgba(255, 102, 170, 0.65);
-  color: #ff80bf;
+  background: rgba(28, 22, 12, 0.88);
+  border: 1px solid rgba(255, 179, 71, 0.65);
+  color: #ffcc80;
   line-height: 1.25;
   flex-shrink: 0;
   text-shadow: none;
@@ -2084,8 +2088,8 @@
 }
 
 .remarks-divider-bar:hover .remarks-divider-text {
-  color: #ff66aa !important;
-  text-shadow: 0 0 12px rgba(255, 102, 170, 0.6);
+  color: #ffb347 !important;
+  text-shadow: 0 0 12px rgba(255, 179, 71, 0.6);
 }
 
 .divider-line {
@@ -2095,7 +2099,7 @@
 }
 
 .remarks-divider-bar:hover .divider-line {
-  background: rgba(255, 102, 170, 0.6);
+  background: rgba(255, 179, 71, 0.6);
 }
 
 /* PEEKING CARD (HOVER PREVIEW) */
@@ -2110,15 +2114,15 @@
 
 .remarks-peeking-card {
   background-color: #1b1b22;
-  border: 1px solid rgba(255, 102, 170, 0.3);
+  border: 1px solid rgba(255, 179, 71, 0.3);
   border-radius: 10px;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }
 
 .remarks-peeking-container:hover .remarks-peeking-card {
-  border-color: #ff66aa;
-  box-shadow: 0 0 16px rgba(255, 102, 170, 0.45);
+  border-color: #ffb347;
+  box-shadow: 0 0 16px rgba(255, 179, 71, 0.45);
 }
 
 .slide-peek-enter-active,
@@ -2145,7 +2149,7 @@
 }
 
 .remark-card:hover {
-  border-color: rgba(255, 102, 170, 0.4);
+  border-color: rgba(255, 179, 71, 0.4);
   transform: translateY(-2px);
 }
 

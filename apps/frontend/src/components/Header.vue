@@ -15,7 +15,7 @@
 
       <v-btn
         text
-        color="#ff66aa"
+        color="#ffb347"
         href="https://omy.sh145.site"
         target="_blank"
         rel="noopener noreferrer"
@@ -39,8 +39,8 @@
           <v-list-item to="/past">Past results</v-list-item>
           <v-list-item to="/about">About</v-list-item>
           <v-list-item href="https://omy.sh145.site" target="_blank" rel="noopener noreferrer">
-            <span class="pink--text text--accent-2">Vote Site</span>
-            <v-icon right small color="#ff66aa">mdi-open-in-new</v-icon>
+            <span class="orange--text text--lighten-2">Vote Site</span>
+            <v-icon right small color="#ffb347">mdi-open-in-new</v-icon>
           </v-list-item>
         </v-list>
       </v-menu>

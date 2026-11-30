@@ -19,8 +19,8 @@
             <v-btn
               v-if="!hasVotingEnded"
               large
-              color="#ff66aa"
-              dark
+              color="#ffb347"
+              light
               class="mb-2 mb-sm-0 font-weight-bold text-none"
               href="https://omy.sh145.site"
               target="_blank"
@@ -34,8 +34,8 @@
               v-else
               large
               to="/past#2026"
-              color="#ff66aa"
-              dark
+              color="#ffb347"
+              light
               class="mb-2 mb-sm-0 font-weight-bold text-none"
             >
               View 2026 Results

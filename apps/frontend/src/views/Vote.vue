@@ -10,7 +10,7 @@
           <v-expansion-panels focusable class="mb-4">
             <v-expansion-panel>
               <v-expansion-panel-header class="font-weight-bold">
-                <span><v-icon left color="red">mdi-calculator-variant</v-icon> Scoring Formula &amp; Point Calculation</span>
+                <span><v-icon left color="#ffb347">mdi-calculator-variant</v-icon> Scoring Formula &amp; Point Calculation</span>
               </v-expansion-panel-header>
               <v-expansion-panel-content class="pt-3">
                 <ul>
@@ -33,7 +33,7 @@
 
             <v-expansion-panel>
               <v-expansion-panel-header class="font-weight-bold">
-                <span><v-icon left color="amber">mdi-gavel</v-icon> Voting Rules &amp; Eligibility Criteria</span>
+                <span><v-icon left color="#ffb347">mdi-gavel</v-icon> Voting Rules &amp; Eligibility Criteria</span>
               </v-expansion-panel-header>
               <v-expansion-panel-content class="pt-3">
                 <h4 class="mb-1">Candidate Eligibility</h4>
@@ -58,7 +58,7 @@
                   <li>You can freely change and update your votes on the website throughout the voting phase. The voting section will close automatically at the deadline.</li>
                 </ul>
 
-                <v-alert dense outlined type="info" class="mt-3 mb-0 caption">
+                <v-alert dense outlined type="info" color="#ffb347" class="mt-3 mb-0 caption">
                   We reserve the right to veto any votes that do not abide by the rules stated above. Should there be any rule changes, a notification will be sent to the osu! Malaysia Discord Server. For inquiries, please contact <b>qrizzy</b> on Discord.
                 </v-alert>
               </v-expansion-panel-content>
@@ -116,7 +116,7 @@
 
                   <div class="d-flex align-center justify-end">
                     <span class="font-weight-bold grey--text mr-5" v-if="lastSaved">Last saved {{ lastSaved.fromNow() }}</span>
-                    <v-btn @click="submit" color="primary" :loading="submitting">Submit</v-btn>
+                    <v-btn @click="submit" color="primary" light class="font-weight-bold" :loading="submitting">Submit</v-btn>
                   </div>
                 </div>
               </template>
