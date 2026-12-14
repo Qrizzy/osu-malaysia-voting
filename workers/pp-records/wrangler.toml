@@ -9,7 +9,8 @@ crons = ["*/30 * * * *"]
 [vars]
 COUNTRY_CODE = "MY"
 PLAYER_SCAN_LIMIT = "40"
-TOP_PLAYS_LIMIT = "20"
+TOP_PLAYS_LIMIT = "50"
+DAILY_SCAN_PAGES = "1"
 # Restrict to "https://osumy.chiyuu.me" once deployed, or keep "*" for local dev + prod
 ALLOWED_ORIGIN = "*"
 # Optional: comma-separated osu! user IDs to always scan in addition to top 40 MY (e.g. "12345,67890")
@@ -19,6 +20,6 @@ EXTRA_PLAYER_IDS = ""
 # 1. Run: npx wrangler kv namespace create PP_RECORDS_KV
 # 2. Uncomment the block below and paste your KV namespace id
 #
-# [[kv_namespaces]]
-# binding = "PP_RECORDS_KV"
-# id = "61e097f8ad1041d4856d322f2b10cecf"
+[[kv_namespaces]]
+binding = "PP_RECORDS_KV"
+id = "61e097f8ad1041d4856d322f2b10cecf"

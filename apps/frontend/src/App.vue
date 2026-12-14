@@ -2,8 +2,8 @@
   <v-app>
     <Header />
 
-    <v-main>
-      <v-container fluid>
+    <v-main :class="{ 'home-desktop-main': isHomeDesktop }">
+      <v-container fluid :class="{ 'home-desktop-container': isHomeDesktop }">
         <router-view />
       </v-container>
     </v-main>
@@ -16,6 +16,22 @@
   .logo {
     height: 60%;
     width: auto;
+  }
+
+  .home-desktop-main {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+
+  .home-desktop-main > .v-main__wrap {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .home-desktop-container {
+    padding: 0 !important;
+    height: 100%;
   }
 </style>
 
@@ -30,5 +46,10 @@
       Footer
     }
   })
-  export default class App extends Vue {}
+  export default class App extends Vue {
+    get isHomeDesktop(): boolean {
+      const isHome = this.$route.name === 'Home' || this.$route.path === '/';
+      return isHome && Boolean(this.$vuetify && this.$vuetify.breakpoint && this.$vuetify.breakpoint.lgAndUp);
+    }
+  }
 </script>

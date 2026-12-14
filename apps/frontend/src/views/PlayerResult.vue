@@ -489,7 +489,7 @@
               <div class="top-play-card-content d-flex align-center justify-space-between pt-2 mt-2 top-play-footer">
                 <div class="d-flex align-center flex-wrap" style="gap: 4px;">
                   <span
-                    v-for="(mod, mIdx) in play.mods"
+                    v-for="(mod, mIdx) in sortedMods(play.mods)"
                     :key="'mod-' + pIdx + '-' + mIdx"
                     :class="['play-mod-badge', modBadgeClass(mod)]"
                   >
@@ -764,6 +764,29 @@
       if (g === 'XH' || g === 'SH') return 'grade-silver';
       if (g === 'X' || g === 'S') return 'grade-gold';
       return 'grade-green';
+    }
+
+    sortedMods(mods: string[]): string[] {
+      if (!Array.isArray(mods)) return [];
+      const priority: Record<string, number> = {
+        HD: 10,
+        DT: 20,
+        NC: 20,
+        HT: 20,
+        DC: 20,
+        HR: 30,
+        EZ: 30,
+        FL: 40,
+        SD: 80,
+        PF: 85,
+        NF: 90,
+        SO: 95,
+      };
+      return [...mods].sort((a, b) => {
+        const pa = priority[(a || '').toUpperCase()] ?? 50;
+        const pb = priority[(b || '').toUpperCase()] ?? 50;
+        return pa - pb;
+      });
     }
 
     modBadgeClass(mod: string): string {

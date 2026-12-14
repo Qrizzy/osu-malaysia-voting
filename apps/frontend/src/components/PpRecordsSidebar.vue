@@ -93,7 +93,7 @@
                   </span>
                   <div v-if="record.mods && record.mods.length > 0" class="pp-mods-row">
                     <span
-                      v-for="(mod, mIdx) in record.mods"
+                      v-for="(mod, mIdx) in sortedMods(record.mods)"
                       :key="`${record.rank}-mod-${mIdx}`"
                       :class="['pp-mod-badge', modBadgeClass(mod)]"
                     >
@@ -169,6 +169,21 @@ export interface PpRecordEntry {
   mods: string[];
   endedAt?: string | null;
 }
+
+const MOD_PRIORITY: Record<string, number> = {
+  HD: 10,
+  DT: 20,
+  NC: 20,
+  HT: 20,
+  DC: 20,
+  HR: 30,
+  EZ: 30,
+  FL: 40,
+  SD: 80,
+  PF: 85,
+  NF: 90,
+  SO: 95,
+};
 
 const PREVIEW_RECORDS: PpRecordEntry[] = [
   {
@@ -357,6 +372,15 @@ export default class PpRecordsSidebar extends Vue {
     return 'grade-red';
   }
 
+  sortedMods(mods: string[]): string[] {
+    if (!Array.isArray(mods)) return [];
+    return [...mods].sort((a, b) => {
+      const pa = MOD_PRIORITY[(a || '').toUpperCase()] ?? 50;
+      const pb = MOD_PRIORITY[(b || '').toUpperCase()] ?? 50;
+      return pa - pb;
+    });
+  }
+
   modBadgeClass(mod: string): string {
     const m = (mod || '').toUpperCase();
     if (m === 'HD') return 'mod-hd';
@@ -390,12 +414,14 @@ export default class PpRecordsSidebar extends Vue {
 <style lang="scss" scoped>
 .pp-records-wrapper {
   width: 100%;
-  max-width: 390px;
+  max-width: 360px;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
 }
 
 .pp-records-header {
+  flex-shrink: 0;
   user-select: none;
 }
 
@@ -411,15 +437,21 @@ export default class PpRecordsSidebar extends Vue {
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 179, 71, 0.38);
   border-radius: 12px;
-  padding: 10px;
+  padding: 8px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
 }
 
 .pp-records-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 452px;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 396px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -446,11 +478,11 @@ export default class PpRecordsSidebar extends Vue {
 .pp-record-card {
   position: relative;
   display: block;
-  border-radius: 9px;
+  border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(255, 179, 71, 0.28);
   background-color: #181820;
-  padding: 8px 10px;
+  padding: 6px 8px;
   flex-shrink: 0;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -466,14 +498,14 @@ export default class PpRecordsSidebar extends Vue {
   inset: -6px;
   background-size: cover;
   background-position: center;
-  filter: blur(4px) brightness(0.45);
+  filter: blur(2.5px) brightness(0.75) saturate(1.1);
   transform: scale(1.06);
   z-index: 0;
   transition: filter 0.25s ease, transform 0.25s ease;
 }
 
 .pp-record-card:hover .pp-card-bg {
-  filter: blur(3px) brightness(0.58);
+  filter: blur(1.5px) brightness(0.86) saturate(1.15);
   transform: scale(1.09);
 }
 
@@ -482,9 +514,9 @@ export default class PpRecordsSidebar extends Vue {
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(14, 14, 20, 0.78) 0%,
-    rgba(14, 14, 20, 0.56) 55%,
-    rgba(14, 14, 20, 0.72) 100%
+    rgba(12, 12, 18, 0.54) 0%,
+    rgba(12, 12, 18, 0.34) 55%,
+    rgba(12, 12, 18, 0.46) 100%
   );
   z-index: 1;
 }
@@ -495,12 +527,12 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   align-items: stretch;
   gap: 10px;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.75);
 }
 
 /* LEFT COLUMN: PLAYER NAME + AVATAR */
 .pp-player-col {
-  width: 68px;
+  width: 60px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -510,22 +542,22 @@ export default class PpRecordsSidebar extends Vue {
 
 .pp-player-name {
   width: 100%;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
   color: #ffffff;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
-  margin-bottom: 5px;
+  line-height: 1.15;
+  margin-bottom: 4px;
 }
 
 .pp-avatar-box {
   position: relative;
-  width: 54px;
-  height: 54px;
-  border-radius: 7px;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
   overflow: hidden;
   border: 1.5px solid rgba(255, 179, 71, 0.55);
   background: #121218;
@@ -582,29 +614,29 @@ export default class PpRecordsSidebar extends Vue {
 }
 
 .pp-map-title {
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #ffffff;
-  line-height: 1.25;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pp-map-artist {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: #d6d6e0;
-  line-height: 1.25;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pp-map-diff {
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 600;
   color: #ffd89b;
-  line-height: 1.25;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -717,35 +749,35 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-top: 6px;
-  padding-top: 5px;
+  gap: 5px;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .pp-stat-combo {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   color: #e2e2ea;
   white-space: nowrap;
 }
 
 .pp-stat-acc {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
   color: #ffffff;
   white-space: nowrap;
 }
 
 .pp-stat-pp {
-  font-size: 0.76rem;
+  font-size: 0.71rem;
   font-weight: 900;
-  padding: 1px 7px;
-  border-radius: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
   background: rgba(28, 22, 12, 0.9);
   border: 1px solid rgba(255, 179, 71, 0.65);
   color: #ffcc80;
-  line-height: 1.3;
+  line-height: 1.25;
   white-space: nowrap;
   text-shadow: none;
 }
@@ -762,17 +794,17 @@ export default class PpRecordsSidebar extends Vue {
 }
 
 .skel-left {
-  width: 68px;
+  width: 60px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .skel-avatar {
-  width: 54px;
-  height: 54px;
-  border-radius: 7px;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -833,7 +865,7 @@ export default class PpRecordsSidebar extends Vue {
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 1263px) {
   .pp-records-wrapper {
     max-width: 520px;
     margin: 0 auto;

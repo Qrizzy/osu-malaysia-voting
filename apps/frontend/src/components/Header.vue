@@ -9,7 +9,7 @@
     <v-toolbar-items class="nav hidden-sm-and-down">
       <v-btn to="/" text>Home</v-btn>
       <v-btn to="/past" text>Past results</v-btn>
-      <v-btn to="/about" text>About</v-btn>
+      <v-btn to="/about" text>About voting</v-btn>
 
       <v-divider vertical></v-divider>
 
@@ -37,7 +37,7 @@
         <v-list>
           <v-list-item to="/">Home</v-list-item>
           <v-list-item to="/past">Past results</v-list-item>
-          <v-list-item to="/about">About</v-list-item>
+          <v-list-item to="/about">About voting</v-list-item>
           <v-list-item href="https://omy.sh145.site" target="_blank" rel="noopener noreferrer">
             <span class="orange--text text--lighten-2">Vote Site</span>
             <v-icon right small color="#ffb347">mdi-open-in-new</v-icon>

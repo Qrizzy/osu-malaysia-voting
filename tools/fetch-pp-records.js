@@ -23,7 +23,7 @@ const CLIENT_ID = process.env.OSU_CLIENT_ID;
 const CLIENT_SECRET = process.env.OSU_CLIENT_SECRET;
 const COUNTRY = (process.env.VOTING_COUNTRY || 'MY').toUpperCase();
 const PLAYER_SCAN_LIMIT = Math.min(50, Math.max(5, parseInt(process.env.PP_SCAN_PLAYERS || '40', 10) || 40));
-const TOP_PLAYS_LIMIT = Math.min(50, Math.max(1, parseInt(process.env.PP_TOP_LIMIT || '20', 10) || 20));
+const TOP_PLAYS_LIMIT = Math.min(50, Math.max(1, parseInt(process.env.PP_TOP_LIMIT || '50', 10) || 50));
 const OUTPUT_PATH = path.resolve(__dirname, '../apps/frontend/public/data/pp-records.json');
 
 if (!CLIENT_ID || !CLIENT_SECRET) {
@@ -73,11 +73,31 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const MOD_PRIORITY = {
+  HD: 10,
+  DT: 20,
+  NC: 20,
+  HT: 20,
+  DC: 20,
+  HR: 30,
+  EZ: 30,
+  FL: 40,
+  SD: 80,
+  PF: 85,
+  NF: 90,
+  SO: 95,
+};
+
 function extractMods(rawMods) {
   if (!Array.isArray(rawMods)) return [];
   return rawMods
     .map((m) => (typeof m === 'string' ? m : m && m.acronym ? m.acronym : ''))
-    .filter((acronym) => acronym && acronym !== 'CL');
+    .filter((acronym) => acronym && acronym !== 'CL')
+    .sort((a, b) => {
+      const pa = MOD_PRIORITY[a.toUpperCase()] !== undefined ? MOD_PRIORITY[a.toUpperCase()] : 50;
+      const pb = MOD_PRIORITY[b.toUpperCase()] !== undefined ? MOD_PRIORITY[b.toUpperCase()] : 50;
+      return pa - pb;
+    });
 }
 
 async function getAccessToken() {
