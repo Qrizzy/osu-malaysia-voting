@@ -52,5 +52,7 @@
   import { Vue, Component } from 'vue-property-decorator';
 
   @Component
-  export default class Header extends Vue {}
+  class Header extends Vue {}
+
+  export default Header;
 </script>

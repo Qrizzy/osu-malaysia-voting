@@ -75,8 +75,9 @@ Then rebuild the frontend (`npm run build:frontend`).
 ## Endpoints
 
 - `GET /` — Returns top 50 Malaysian PP plays (`{ country, updatedAt, scannedPlayers, records: [...] }`)
-- `GET /daily` — Returns daily performance changes (UTC+8 MYT) for Malaysian top 50 players who gained PP or dropped in country rank (`{ country, date, timezone, baselineCapturedAt, updatedAt, scannedPlayers, hasKv, players: [...] }`)
+- `GET /daily` — Returns the completed previous day's (UTC+8 MYT) daily performance for Malaysian top 50 players who gained PP or dropped in country rank, published automatically every **12:00 AM MYT** (falls back to today's live gains on Day 1 before the first midnight rollover)
+- `GET /views` & `POST /views` — Tracks total page views and visitor country breakdown via Cloudflare GeoIP (`request.cf.country`)
 - `GET /health` — Health check (`{ ok: true, country: "MY", hasKv: true, dateMyt: "YYYY-MM-DD" }`)
 - `GET /?refresh=1` or `GET /daily?refresh=1` — Forces an immediate refresh from osu! API v2 (add `&secret=<REFRESH_SECRET>` if `REFRESH_SECRET` is set)
 
-> **Note for Daily Performance:** Make sure `[[kv_namespaces]]` (`PP_RECORDS_KV`) is uncommented with your KV namespace ID in `wrangler.toml` so daily baselines persist reliably across Worker restarts and roll over automatically at `00:00` MYT (UTC+8).
+> **Note:** Make sure `[[kv_namespaces]]` (`PP_RECORDS_KV`) is enabled in `wrangler.toml` so daily midnight baselines, published summaries, and page views persist reliably across Worker restarts.

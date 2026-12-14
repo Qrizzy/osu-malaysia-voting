@@ -72,7 +72,7 @@
   }
 
   @Component
-  export default class Leaderboard extends Vue {
+  class Leaderboard extends Vue {
     @Prop() leaderboard: User[];
     @Prop({ default: '' }) resultYear!: string;
 
@@ -84,4 +84,6 @@
       window.open(`https://osu.ppy.sh/users/${osuId}`, '_blank');
     }
   }
+
+  export default Leaderboard;
 </script>

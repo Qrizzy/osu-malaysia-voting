@@ -46,10 +46,12 @@
       Footer
     }
   })
-  export default class App extends Vue {
+  class App extends Vue {
     get isHomeDesktop(): boolean {
       const isHome = this.$route.name === 'Home' || this.$route.path === '/';
       return isHome && Boolean(this.$vuetify && this.$vuetify.breakpoint && this.$vuetify.breakpoint.lgAndUp);
     }
   }
+
+  export default App;
 </script>

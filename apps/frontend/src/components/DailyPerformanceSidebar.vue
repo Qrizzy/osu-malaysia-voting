@@ -5,9 +5,44 @@
       <h2 class="dp-title font-weight-bold text-subtitle-1 mb-0">
         Daily Performance
       </h2>
+      <span v-if="dateLabel" class="dp-date-pill ml-2">{{ dateLabel }}</span>
     </div>
 
     <div class="dp-panel">
+      <!-- Compact Sort Toolbar -->
+      <div v-if="!loading && players.length > 0" class="dp-toolbar">
+        <span class="dp-toolbar-label">
+          <v-icon x-small color="#ffb347" class="mr-1">mdi-sort</v-icon>
+          Sort
+        </span>
+        <div class="dp-sort-group" role="group" aria-label="Sort daily performance">
+          <button
+            type="button"
+            class="dp-sort-btn"
+            :class="{ 'dp-sort-btn--active': sortBy === 'gains' }"
+            @click="sortBy = 'gains'"
+          >
+            Gains
+          </button>
+          <button
+            type="button"
+            class="dp-sort-btn"
+            :class="{ 'dp-sort-btn--active': sortBy === 'ranks' }"
+            @click="sortBy = 'ranks'"
+          >
+            Ranks
+          </button>
+          <button
+            type="button"
+            class="dp-sort-btn"
+            :class="{ 'dp-sort-btn--active': sortBy === 'alpha' }"
+            @click="sortBy = 'alpha'"
+          >
+            A–Z
+          </button>
+        </div>
+      </div>
+
       <!-- Loading Skeletons -->
       <div v-if="loading" class="dp-list">
         <div v-for="n in 4" :key="'dp-skel-' + n" class="dp-skeleton">
@@ -33,9 +68,9 @@
       </div>
 
       <!-- Daily Performance Player Cards -->
-      <div v-else-if="players.length > 0" class="dp-list">
+      <div v-else-if="sortedPlayers.length > 0" class="dp-list">
         <a
-          v-for="player in players"
+          v-for="player in sortedPlayers"
           :key="player.id"
           :href="player.profileUrl || `https://osu.ppy.sh/users/${player.id}`"
           target="_blank"
@@ -66,47 +101,75 @@
             <div class="dp-stats-col">
               <!-- Top Grid: Global Rank & Country Rank -->
               <div class="dp-stat-grid">
-                <div class="dp-stat-item" :title="player.globalRank ? `Global #${formatInt(player.globalRank)}` : 'Global Rank'">
+                <div class="dp-stat-item" :title="player.globalRank ? `Global #${formatInt(player.globalRank)}${hasIntDelta(player.globalRankDiff) ? ' (' + formatSignedInt(player.globalRankDiff) + ')' : ''}` : 'Global Rank'">
                   <span class="dp-stat-label">Global</span>
                   <span class="dp-stat-val-group">
                     <span class="dp-stat-current">#{{ formatInt(player.globalRank) }}</span>
-                    <span :class="['dp-delta', deltaClass(player.globalRankDiff)]">
+                    <span
+                      v-if="hasIntDelta(player.globalRankDiff)"
+                      :class="['dp-delta', deltaClass(player.globalRankDiff)]"
+                    >
                       {{ formatSignedInt(player.globalRankDiff) }}
                     </span>
                   </span>
                 </div>
 
-                <div class="dp-stat-item" :title="`Malaysia #${player.countryRank}`">
+                <div class="dp-stat-item" :title="`Malaysia #${player.countryRank}${hasIntDelta(player.countryRankDiff) ? ' (' + formatSignedInt(player.countryRankDiff) + ')' : ''}`">
                   <span class="dp-stat-label">MY Rank</span>
                   <span class="dp-stat-val-group">
                     <span class="dp-stat-current">#{{ player.countryRank }}</span>
-                    <span :class="['dp-delta', deltaClass(player.countryRankDiff)]">
+                    <span
+                      v-if="hasIntDelta(player.countryRankDiff)"
+                      :class="['dp-delta', deltaClass(player.countryRankDiff)]"
+                    >
                       {{ formatSignedInt(player.countryRankDiff) }}
                     </span>
                   </span>
                 </div>
 
-                <div class="dp-stat-item" :title="`Current Accuracy: ${player.accuracy.toFixed(2)}%`">
+                <div class="dp-stat-item" :title="`Accuracy: ${formatAcc(player.accuracy)}${hasAccDelta(player.accuracyDiff) ? ' (' + formatSignedPercent(player.accuracyDiff) + ')' : ''}`">
                   <span class="dp-stat-label">Acc</span>
-                  <span :class="['dp-delta', deltaClass(player.accuracyDiff)]">
-                    {{ formatSignedPercent(player.accuracyDiff) }}
+                  <span class="dp-stat-val-group">
+                    <span class="dp-stat-current">{{ formatAcc(player.accuracy) }}</span>
+                    <span
+                      v-if="hasAccDelta(player.accuracyDiff)"
+                      :class="['dp-delta', deltaClass(player.accuracyDiff)]"
+                    >
+                      {{ formatSignedPercent(player.accuracyDiff) }}
+                    </span>
                   </span>
                 </div>
 
-                <div class="dp-stat-item" :title="`Ranked Score: ${formatSignedInt(player.rankedScoreDiff)}`">
+                <div class="dp-stat-item" :title="`Ranked Score: ${formatInt(player.rankedScore)}${hasIntDelta(player.rankedScoreDiff) ? ' (' + formatSignedInt(player.rankedScoreDiff) + ')' : ''}`">
                   <span class="dp-stat-label">Score</span>
-                  <span :class="['dp-delta', deltaClass(player.rankedScoreDiff)]">
-                    {{ formatSignedCompact(player.rankedScoreDiff) }}
+                  <span class="dp-stat-val-group">
+                    <span class="dp-stat-current">{{ formatCompact(player.rankedScore) }}</span>
+                    <span
+                      v-if="hasIntDelta(player.rankedScoreDiff)"
+                      :class="['dp-delta', deltaClass(player.rankedScoreDiff)]"
+                    >
+                      {{ formatSignedCompact(player.rankedScoreDiff) }}
+                    </span>
                   </span>
                 </div>
               </div>
 
-              <!-- Bottom Row: Total PP + PP Gain Pill -->
+              <!-- Bottom Row: Old PP -> New PP + PP Gain Pill -->
               <div class="dp-bottom-row">
-                <span class="dp-total-pp">
-                  {{ formatPpTotal(player.pp) }}pp
+                <span
+                  class="dp-total-pp"
+                  :title="hasPpDelta(player.ppDiff) ? `PP: ${formatPpExact(oldPp(player))} → ${formatPpExact(player.pp)}pp` : `PP: ${formatPpExact(player.pp)}pp`"
+                >
+                  <template v-if="hasPpDelta(player.ppDiff) && formatPpTotal(oldPp(player)) !== formatPpTotal(player.pp)">
+                    <span class="dp-old-pp">{{ formatPpTotal(oldPp(player)) }}</span>
+                    <span class="dp-pp-arrow">→</span>
+                  </template>
+                  <span class="dp-new-pp">{{ formatPpTotal(player.pp) }}pp</span>
                 </span>
-                <span :class="['dp-pp-badge', { 'dp-pp-badge--neutral': player.ppDiff < 0.01 }]">
+                <span
+                  v-if="hasPpDelta(player.ppDiff)"
+                  :class="['dp-pp-badge', { 'dp-pp-badge--neutral': player.ppDiff < 0 }]"
+                >
                   {{ formatPpDelta(player.ppDiff) }}
                 </span>
               </div>
@@ -219,11 +282,53 @@ const PREVIEW_DAILY_PLAYERS: DailyPlayerEntry[] = [
 ];
 
 @Component
-export default class DailyPerformanceSidebar extends Vue {
+class DailyPerformanceSidebar extends Vue {
   players: DailyPlayerEntry[] = [];
   loading = true;
   error = false;
   hasKv = true;
+  reportDate = '';
+  reportToDate = '';
+  reportMode = '';
+  sortBy: 'gains' | 'ranks' | 'alpha' = 'gains';
+
+  get sortedPlayers(): DailyPlayerEntry[] {
+    const list = [...this.players];
+    if (this.sortBy === 'ranks') {
+      list.sort((a, b) => a.countryRank - b.countryRank);
+      return list;
+    }
+    if (this.sortBy === 'alpha') {
+      list.sort((a, b) =>
+        (a.username || '').localeCompare(b.username || '', undefined, { sensitivity: 'base' })
+      );
+      return list;
+    }
+    // Default: gains (PP gainers highest first, then country-rank-down players by MY rank)
+    list.sort((a, b) => {
+      const aGained = a.ppDiff >= 0.01 ? 1 : 0;
+      const bGained = b.ppDiff >= 0.01 ? 1 : 0;
+      if (aGained !== bGained) return bGained - aGained;
+      if (aGained && bGained && b.ppDiff !== a.ppDiff) return b.ppDiff - a.ppDiff;
+      return a.countryRank - b.countryRank;
+    });
+    return list;
+  }
+
+  private formatDayMonth(isoDate: string): string {
+    const match = (isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return isoDate;
+    return `${match[3]}/${match[2]}`;
+  }
+
+  get dateLabel(): string {
+    if (!this.reportDate) return '';
+    const from = this.formatDayMonth(this.reportDate);
+    if (this.reportMode === 'midnight_summary' && this.reportToDate) {
+      return `${from} → ${this.formatDayMonth(this.reportToDate)}`;
+    }
+    return from;
+  }
 
   get emptyMessage(): string {
     if (this.error) {
@@ -232,7 +337,10 @@ export default class DailyPerformanceSidebar extends Vue {
     if (!this.hasKv) {
       return 'Daily snapshot tracking requires Cloudflare KV (PP_RECORDS_KV) to persist baselines.';
     }
-    return 'Tracking top 50 MY players today (UTC+8). Gains & country rank drops will appear here.';
+    if (this.reportMode === 'midnight_summary') {
+      return 'No top 50 MY PP gains or rank drops recorded for this day. Updates daily at 12:00 AM MYT.';
+    }
+    return 'Tracking top 50 MY players. Full daily report updates every 12:00 AM MYT.';
   }
 
   async mounted() {
@@ -242,6 +350,9 @@ export default class DailyPerformanceSidebar extends Vue {
       (this.$route.query.previewDaily !== undefined || this.$route.query.previewPp !== undefined)
     ) {
       this.players = PREVIEW_DAILY_PLAYERS;
+      this.reportDate = '2026-12-13';
+      this.reportToDate = '2026-12-14';
+      this.reportMode = 'midnight_summary';
       this.loading = false;
       return;
     }
@@ -270,6 +381,9 @@ export default class DailyPerformanceSidebar extends Vue {
         const res = await axios.get(directUrl, { timeout: 10000 });
         const data = res.data || {};
         this.hasKv = data.hasKv !== false;
+        this.reportDate = typeof data.date === 'string' ? data.date : '';
+        this.reportToDate = typeof data.toDate === 'string' ? data.toDate : '';
+        this.reportMode = typeof data.mode === 'string' ? data.mode : '';
         this.players = Array.isArray(data.players) ? data.players : [];
         this.loading = false;
         return;
@@ -289,6 +403,9 @@ export default class DailyPerformanceSidebar extends Vue {
         const liveRes = await axios.get(runtimeDailyUrl, { timeout: 10000 });
         const data = liveRes.data || {};
         this.hasKv = data.hasKv !== false;
+        this.reportDate = typeof data.date === 'string' ? data.date : '';
+        this.reportToDate = typeof data.toDate === 'string' ? data.toDate : '';
+        this.reportMode = typeof data.mode === 'string' ? data.mode : '';
         this.players = Array.isArray(data.players) ? data.players : [];
         this.loading = false;
         return;
@@ -305,6 +422,18 @@ export default class DailyPerformanceSidebar extends Vue {
 
   isRankDownOnly(player: DailyPlayerEntry): boolean {
     return player.ppDiff < 0.01 && player.countryRankDiff < 0;
+  }
+
+  hasIntDelta(val: number): boolean {
+    return Math.round(Number(val) || 0) !== 0;
+  }
+
+  hasAccDelta(val: number): boolean {
+    return Math.abs(Number(val) || 0) >= 0.005;
+  }
+
+  hasPpDelta(val: number): boolean {
+    return Math.abs(Number(val) || 0) >= 0.01;
   }
 
   deltaClass(val: number): string {
@@ -325,11 +454,27 @@ export default class DailyPerformanceSidebar extends Vue {
     return '0';
   }
 
+  formatAcc(val: number): string {
+    return `${(Number(val) || 0).toFixed(2)}%`;
+  }
+
   formatSignedPercent(val: number): string {
     const n = Number(val) || 0;
     if (n > 0) return `+${n.toFixed(2)}%`;
     if (n < 0) return `${n.toFixed(2)}%`;
     return '0.00%';
+  }
+
+  oldPp(player: DailyPlayerEntry): number {
+    return Math.max(0, Number(player.pp || 0) - Number(player.ppDiff || 0));
+  }
+
+  formatCompact(val: number): string {
+    const abs = Math.abs(Number(val) || 0);
+    if (abs >= 1_000_000_000) return `${(abs / 1_000_000_000).toFixed(1)}B`;
+    if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000) return `${(abs / 1_000).toFixed(1)}K`;
+    return `${Math.round(abs)}`;
   }
 
   formatSignedCompact(val: number): string {
@@ -347,17 +492,35 @@ export default class DailyPerformanceSidebar extends Vue {
     return Math.round(Number(pp) || 0).toLocaleString('en-US');
   }
 
+  formatPpExact(pp: number): string {
+    return (Number(pp) || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    });
+  }
+
   formatPpDelta(ppDiff: number): string {
     const n = Number(ppDiff) || 0;
-    if (n >= 0.01) return `+${n.toFixed(1)}pp`;
-    if (n <= -0.01) return `${n.toFixed(1)}pp`;
-    return '0pp';
+    const abs = Math.abs(n);
+    const decimals = abs < 0.1 ? 2 : 1;
+    if (n >= 0.01) return `+${n.toFixed(decimals)}pp`;
+    if (n <= -0.01) return `${n.toFixed(decimals)}pp`;
+    return '';
   }
 
   buildCardTooltip(p: DailyPlayerEntry): string {
-    return `${p.username} — MY#${p.countryRank} (${this.formatSignedInt(p.countryRankDiff)}) | Global #${this.formatInt(p.globalRank)} (${this.formatSignedInt(p.globalRankDiff)}) | ${this.formatPpDelta(p.ppDiff)}`;
+    const parts = [
+      `${p.username} — MY#${p.countryRank}${this.hasIntDelta(p.countryRankDiff) ? ' (' + this.formatSignedInt(p.countryRankDiff) + ')' : ''}`,
+      `Global #${this.formatInt(p.globalRank)}${this.hasIntDelta(p.globalRankDiff) ? ' (' + this.formatSignedInt(p.globalRankDiff) + ')' : ''}`,
+    ];
+    if (this.hasPpDelta(p.ppDiff)) {
+      parts.push(this.formatPpDelta(p.ppDiff));
+    }
+    return parts.join(' | ');
   }
 }
+
+export default DailyPerformanceSidebar;
 </script>
 
 <style lang="scss" scoped>
@@ -380,6 +543,17 @@ export default class DailyPerformanceSidebar extends Vue {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
 }
 
+.dp-date-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #ffcc80;
+  background: rgba(28, 22, 12, 0.88);
+  border: 1px solid rgba(255, 179, 71, 0.4);
+  border-radius: 999px;
+  padding: 1px 7px;
+  line-height: 1.4;
+}
+
 .dp-panel {
   background: rgba(16, 16, 22, 0.8);
   backdrop-filter: blur(12px);
@@ -394,13 +568,66 @@ export default class DailyPerformanceSidebar extends Vue {
   max-height: 100%;
 }
 
+.dp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.dp-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #b4b6c4;
+}
+
+.dp-sort-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 179, 71, 0.28);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.dp-sort-btn {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: #c8cad6;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.dp-sort-btn:hover {
+  color: #ffffff;
+}
+
+.dp-sort-btn--active {
+  background: #ffb347;
+  color: #1a1a1a;
+}
+
+.dp-sort-btn--active:hover {
+  color: #1a1a1a;
+}
+
 .dp-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 396px;
+  max-height: 368px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -465,7 +692,8 @@ export default class DailyPerformanceSidebar extends Vue {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 3px;
 }
 
 .dp-player-name {
@@ -478,7 +706,6 @@ export default class DailyPerformanceSidebar extends Vue {
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.15;
-  margin-bottom: 4px;
 }
 
 .dp-avatar-box {
@@ -594,9 +821,28 @@ export default class DailyPerformanceSidebar extends Vue {
 }
 
 .dp-total-pp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
   font-size: 0.68rem;
   font-weight: 700;
   color: #d6d6e0;
+  white-space: nowrap;
+}
+
+.dp-old-pp {
+  color: #9e9eb0;
+  font-weight: 600;
+}
+
+.dp-pp-arrow {
+  color: #ffb347;
+  font-size: 0.66rem;
+}
+
+.dp-new-pp {
+  color: #ffffff;
+  font-weight: 700;
 }
 
 .dp-pp-badge {
@@ -633,7 +879,8 @@ export default class DailyPerformanceSidebar extends Vue {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 3px;
 }
 
 .dp-skel-avatar {

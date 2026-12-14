@@ -45,7 +45,7 @@
   import { Component, Emit, Prop, Vue } from 'vue-property-decorator';
 
   @Component
-  export default class ChoiceSelect extends Vue {
+  class ChoiceSelect extends Vue {
     @Prop() choices: any[];
     @Prop() selectedChoice: number;
     @Prop() remarks: string;
@@ -53,4 +53,6 @@
     @Emit() selectChoice() { return; }
     @Emit() updateRemarks(val: string) { return val; }
   }
+
+  export default ChoiceSelect;
 </script>

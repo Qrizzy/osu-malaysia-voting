@@ -4,6 +4,9 @@
     "outDir": "../../dist/out-tsc",
     "types": ["webpack-env", "node", "vuetify"]
   },
+  "vueCompilerOptions": {
+    "target": 2
+  },
   "exclude": ["**/*.spec.ts", "**/*.spec.tsx"],
   "include": ["**/*.ts", "**/*.tsx", "**/*.vue"]
 }

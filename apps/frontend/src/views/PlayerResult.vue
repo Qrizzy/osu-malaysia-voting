@@ -103,30 +103,61 @@
     </aside>
 
     <!-- PHASE 3: MAIN RESULT VIEW (STORYBOARD 3 & 4) -->
-    <v-container fluid class="px-2 px-sm-6 py-4 main-content-wrap" :class="{ 'intro-active': showIntro }">
+    <v-container fluid class="px-3 px-sm-6 py-3 py-sm-4 main-content-wrap" :class="{ 'intro-active': showIntro }">
+      <!-- MOBILE / VERTICAL PLACEMENT NAVIGATION BAR (replaces fixed edge pills on <1264px) -->
+      <div class="mobile-placement-nav d-flex d-lg-none align-center justify-space-between mb-3">
+        <button
+          v-if="currentRankNum < 15"
+          type="button"
+          class="mobile-nav-btn d-inline-flex align-center"
+          @click="navigatePlacement(nextLowerPlacement)"
+          aria-label="Previous placement"
+        >
+          <v-icon small color="#1a1a1a" class="mobile-nav-icon mr-1">mdi-chevron-left</v-icon>
+          <span>#{{ nextLowerPlacement }}</span>
+        </button>
+        <span v-else class="mobile-nav-spacer"></span>
+
+        <span class="caption grey--text text--lighten-1 font-weight-bold">
+          Placement #{{ displayRank }} / 15
+        </span>
+
+        <button
+          v-if="currentRankNum > 1"
+          type="button"
+          class="mobile-nav-btn d-inline-flex align-center"
+          @click="navigatePlacement(nextHigherPlacement)"
+          aria-label="Next placement"
+        >
+          <span>#{{ nextHigherPlacement }}</span>
+          <v-icon small color="#1a1a1a" class="mobile-nav-icon ml-1">mdi-chevron-right</v-icon>
+        </button>
+        <span v-else class="mobile-nav-spacer"></span>
+      </div>
+
       <!-- TOP BAR: Player Details (Storyboard 3 top) -->
-      <div class="d-flex align-center justify-space-between flex-wrap mb-4 top-player-bar">
+      <div class="d-flex align-center justify-space-between flex-wrap mb-3 mb-sm-4 top-player-bar">
         <!-- Left: Dashed rank circle + square avatar + player name & global rank -->
-        <div class="d-flex align-center mb-2">
+        <div class="d-flex align-center mb-2 top-player-identity">
           <!-- Mini spinning dashed rank circle -->
-          <div class="mini-dashed-rank mr-3">
+          <div class="mini-dashed-rank mr-2 mr-sm-3 flex-shrink-0">
             <div class="mini-dashed-ring"></div>
             <span class="mini-rank-text font-weight-black">{{ displayRank }}</span>
           </div>
 
           <!-- Square Avatar -->
-          <v-avatar size="52" rounded class="mr-3 elevation-4 player-avatar-square">
+          <v-avatar size="52" rounded class="mr-2 mr-sm-3 elevation-4 player-avatar-square flex-shrink-0">
             <img :src="player.avatarUrl" :alt="player.username" />
           </v-avatar>
 
           <!-- Player Name + smaller inline Global Rank -->
-          <div class="d-flex align-baseline flex-wrap">
-            <h1 class="text-h4 text-sm-h3 font-weight-black white--text player-headline mb-0">
+          <div class="d-flex align-baseline flex-wrap top-player-name-wrap">
+            <h1 class="text-h5 text-sm-h3 font-weight-black white--text player-headline mb-0">
               {{ player.username }}
             </h1>
             <span
               v-if="player.globalRank"
-              class="ml-2 text-subtitle-1 text-sm-h6 font-weight-bold grey--text text--lighten-1 global-rank-inline"
+              class="ml-2 text-body-2 text-sm-h6 font-weight-bold grey--text text--lighten-1 global-rank-inline"
             >
               {{ player.globalRank }}
             </span>
@@ -134,11 +165,11 @@
         </div>
 
         <!-- Right: MY#rank and Votes count -->
-        <div class="text-right mb-2">
-          <div class="text-h5 text-sm-h4 font-weight-bold grey--text text--lighten-2">
+        <div class="text-sm-right mb-2 top-player-stats">
+          <div class="text-subtitle-1 text-sm-h4 font-weight-bold grey--text text--lighten-2">
             {{ player.countryRank }}
           </div>
-          <div class="text-subtitle-1 text-sm-h6 orange--text text--lighten-2 font-weight-medium">
+          <div class="text-subtitle-2 text-sm-h6 orange--text text--lighten-2 font-weight-medium">
             {{ player.votes }}
           </div>
         </div>
@@ -146,10 +177,10 @@
 
       <!-- CENTER MEDIA CAROUSEL (Storyboard 3 center) -->
       <div class="media-carousel-container position-relative my-2 d-flex align-center justify-center">
-        <!-- Left Preview Clip (Clickable to switch, hidden if less than 3 replays) -->
+        <!-- Left Preview Clip (Clickable to switch, hidden on vertical/mobile screens) -->
         <div
           v-if="replays.length >= 3"
-          class="side-preview-card left-preview-card hidden-xs-only d-flex align-center justify-center"
+          class="side-preview-card left-preview-card d-none d-md-flex align-center justify-center"
           @click="selectClip(prevClipIndex)"
           title="Click to switch to this clip"
         >
@@ -189,10 +220,10 @@
           ></video>
 
           <!-- Top Overlay: Current Replay & Fullscreen toggle -->
-          <div class="video-top-bar d-flex align-center justify-space-between px-3 py-2">
-            <v-chip small color="rgba(0,0,0,0.7)" class="white--text font-weight-bold">
+          <div class="video-top-bar d-flex align-center justify-space-between px-2 px-sm-3 py-1 py-sm-2">
+            <v-chip small color="rgba(0,0,0,0.7)" class="white--text font-weight-bold video-title-chip">
               <svg
-                class="osu-mode-icon mr-1"
+                class="osu-mode-icon mr-1 flex-shrink-0"
                 viewBox="0 0 16 16"
                 width="14"
                 height="14"
@@ -201,34 +232,34 @@
               >
                 <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2zm0 2.6a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z"/>
               </svg>
-              {{ activeReplay.title }}: {{ activeReplay.fullTitle }}
+              <span class="text-truncate">{{ activeReplay.title }}: {{ activeReplay.fullTitle }}</span>
             </v-chip>
 
-            <v-btn icon small class="white--text" @click="toggleFullscreen" title="Fullscreen">
+            <v-btn icon small class="white--text flex-shrink-0" @click="toggleFullscreen" title="Fullscreen">
               <v-icon small>{{ isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen' }}</v-icon>
             </v-btn>
           </div>
 
           <!-- Play overlay icon if paused -->
           <div v-if="!videoPlaying" class="video-center-play flex-column" @click="toggleVideoPlay">
-            <v-btn fab large color="#ffb347" light class="elevation-8">
+            <v-btn fab large color="#ffb347" light class="elevation-8 video-play-fab">
               <v-icon large>mdi-play</v-icon>
             </v-btn>
             <div
               v-if="videoAutoplayBlocked"
-              class="mt-3 px-3 py-1 rounded-pill caption font-weight-bold white--text video-autoplay-hint"
+              class="mt-3 px-3 py-1 rounded-pill caption font-weight-bold white--text video-autoplay-hint d-none d-sm-block"
             >
               Click anywhere to play replay &amp; commentary
             </div>
           </div>
 
           <!-- Video Custom Controls Bar -->
-          <div class="video-bottom-controls px-3 py-2 d-flex align-center">
-            <v-btn icon small class="white--text mr-2" @click="toggleVideoPlay">
+          <div class="video-bottom-controls px-2 px-sm-3 py-1 py-sm-2 d-flex align-center">
+            <v-btn icon small class="white--text mr-1 mr-sm-2 flex-shrink-0" @click="toggleVideoPlay">
               <v-icon small>{{ videoPlaying ? 'mdi-pause' : 'mdi-play' }}</v-icon>
             </v-btn>
 
-            <span class="caption grey--text text--lighten-2 mr-2">
+            <span class="caption grey--text text--lighten-2 mr-1 mr-sm-2 video-time-label">
               {{ formatTime(videoCurrentTime) }} / {{ formatTime(videoDuration) }}
             </span>
 
@@ -239,12 +270,12 @@
               dense
               color="#ffb347"
               track-color="rgba(255,255,255,0.2)"
-              class="mx-2"
+              class="mx-1 mx-sm-2"
               @change="seekVideo"
             ></v-slider>
 
             <!-- Video Volume & Adjustable Slider -->
-            <div class="d-flex align-center ml-2 video-volume-group">
+            <div class="d-flex align-center ml-1 ml-sm-2 video-volume-group flex-shrink-0">
               <v-btn icon small class="white--text" @click="toggleVideoMute" :title="isVideoMuted ? 'Unmute video' : 'Mute video'">
                 <v-icon small>{{ isVideoMuted || videoVolume === 0 ? 'mdi-volume-off' : (videoVolume < 0.5 ? 'mdi-volume-medium' : 'mdi-volume-high') }}</v-icon>
               </v-btn>
@@ -264,10 +295,10 @@
           </div>
         </div>
 
-        <!-- Right Preview Clip (Clickable to switch) -->
+        <!-- Right Preview Clip (Clickable to switch, hidden on vertical/mobile screens) -->
         <div
           v-if="replays.length >= 2"
-          class="side-preview-card right-preview-card hidden-xs-only d-flex align-center justify-center"
+          class="side-preview-card right-preview-card d-none d-md-flex align-center justify-center"
           @click="selectClip(nextClipIndex)"
           title="Click to switch to this clip"
         >
@@ -288,8 +319,8 @@
         </div>
       </div>
 
-      <!-- Mobile Clip Selector Pills (Visible on small screens) -->
-      <div class="d-flex d-sm-none justify-center flex-wrap my-2">
+      <!-- Mobile / Vertical Clip Selector Pills (Visible below 960px) -->
+      <div class="d-flex d-md-none justify-center flex-wrap my-2">
         <v-btn
           v-for="(r, idx) in replays"
           :key="r.id"
@@ -379,7 +410,7 @@
               class="commentary-volume-slider mx-1"
               @input="onCommentaryVolumeChange"
             ></v-slider>
-            <span class="caption grey--text ml-1" style="font-size: 0.72rem; min-width: 30px;">
+            <span class="caption grey--text ml-1 commentary-volume-pct" style="font-size: 0.72rem; min-width: 30px;">
               {{ Math.round(commentaryVolume * 100) }}%
             </span>
           </div>
@@ -415,7 +446,7 @@
         >
           <!-- osu! mode icon from beatmapset panel (fa-extra-mode-osu) -->
           <svg
-            class="osu-mode-icon mr-2"
+            class="osu-mode-icon mr-2 flex-shrink-0"
             viewBox="0 0 16 16"
             width="16"
             height="16"
@@ -424,7 +455,7 @@
           >
             <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm0 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2zm0 2.6a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4z"/>
           </svg>
-          {{ r.artist }} - {{ r.songTitle }}
+          <span class="beatmap-btn-label">{{ r.artist }} - {{ r.songTitle }}</span>
         </v-btn>
 
         <v-btn
@@ -654,7 +685,7 @@
   } from '../data/results2026';
 
   @Component
-  export default class PlayerResult extends Vue {
+  class PlayerResult extends Vue {
     // Intro sequence state
     showIntro = true;
     introStep = 0; // 0: circle, 1: number, 2: slide_left & pfp reveal
@@ -1422,6 +1453,8 @@
       return `${m}:${s < 10 ? '0' : ''}${s}`;
     }
   }
+
+  export default PlayerResult;
 </script>
 
 <style lang="scss" scoped>
@@ -1494,12 +1527,6 @@
 
 .intro-content-container.shifted-left {
   transform: translateX(-140px);
-}
-
-@media (max-width: 600px) {
-  .intro-content-container.shifted-left {
-    transform: translateX(-80px);
-  }
 }
 
 .dashed-circle-wrap {
@@ -1670,21 +1697,59 @@
   box-shadow: 0 0 16px rgba(255, 179, 71, 0.9);
 }
 
-@media (max-width: 600px) {
-  .screen-edge-left {
-    left: 8px;
-  }
-  .screen-edge-right {
-    right: 8px;
-  }
-  .side-nav-pill {
-    padding: 8px 6px;
-    border-radius: 24px;
-  }
-  .side-nav-circle {
-    width: 36px;
-    height: 36px;
-  }
+/* MOBILE / VERTICAL INLINE PLACEMENT NAVIGATION */
+.mobile-placement-nav {
+  background: rgba(20, 19, 28, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 179, 71, 0.32);
+  border-radius: 999px;
+  padding: 5px 8px;
+}
+
+.mobile-nav-btn {
+  background: rgba(255, 179, 71, 0.14);
+  border: 1px solid rgba(255, 179, 71, 0.45);
+  border-radius: 999px;
+  padding: 3px 10px 3px 6px;
+  color: #ffcc80;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.mobile-nav-btn:last-child {
+  padding: 3px 6px 3px 10px;
+}
+
+.mobile-nav-btn:hover {
+  background: rgba(255, 179, 71, 0.28);
+  border-color: #ffb347;
+}
+
+.mobile-nav-icon {
+  background: #ffb347;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+}
+
+.mobile-nav-spacer {
+  width: 58px;
+}
+
+.top-player-identity {
+  min-width: 0;
+}
+
+.top-player-name-wrap {
+  min-width: 0;
+}
+
+.player-headline {
+  word-break: break-word;
 }
 
 /* MEDIA CAROUSEL */
@@ -1706,13 +1771,6 @@
   border-radius: 8px;
   overflow: hidden;
   z-index: 3;
-}
-
-@media (max-width: 800px) {
-  .main-video-wrapper {
-    width: 100%;
-    max-width: 100%;
-  }
 }
 
 .main-video-element {
@@ -1816,13 +1874,18 @@
   transform: translateX(-50%) scale(1.03);
 }
 
-@media (max-width: 600px) {
-  .autoplay-unlock-banner {
-    white-space: normal;
-    text-align: center;
-    border-radius: 14px;
-    bottom: 16px;
-  }
+.video-title-chip {
+  max-width: calc(100% - 42px);
+}
+
+.video-title-chip ::v-deep .v-chip__content {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.video-time-label {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 @keyframes pulseAccentBorder {
@@ -2206,6 +2269,209 @@
 .fade-switch-leave-to {
   opacity: 0;
   transform: scale(1.15);
+}
+
+/* VERTICAL / MOBILE RESPONSIVE OVERRIDES (placed last so cascade always wins) */
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1263px) {
+  .screen-edge-nav {
+    display: none !important;
+  }
+}
+
+@media (max-width: 959px) {
+  .main-video-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .intro-content-container {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center;
+    text-align: center;
+    padding: 0 20px;
+    max-width: 100%;
+  }
+
+  .intro-content-container.shifted-left {
+    transform: translateY(-10px);
+  }
+
+  .dashed-circle-wrap {
+    width: 116px;
+    height: 116px;
+  }
+
+  .intro-placement-num {
+    font-size: 2.8rem;
+  }
+
+  .intro-pfp {
+    width: 98px;
+    height: 98px;
+  }
+
+  .intro-player-info {
+    margin-left: 0 !important;
+    margin-top: 18px;
+    text-align: center;
+    animation: slideInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .intro-player-name {
+    justify-content: center;
+    font-size: 2.1rem !important;
+    line-height: 1.15 !important;
+  }
+
+  .intro-global-rank {
+    font-size: 1rem !important;
+  }
+
+  .intro-player-stats {
+    font-size: 1.05rem !important;
+  }
+
+  .intro-audio-hint {
+    white-space: normal;
+    text-align: center;
+    max-width: calc(100vw - 32px);
+    bottom: 24px;
+  }
+}
+
+@media (max-width: 600px) {
+  .main-content-wrap {
+    padding-bottom: 76px !important;
+  }
+
+  .top-player-bar {
+    gap: 4px;
+  }
+
+  .mini-dashed-rank {
+    width: 42px;
+    height: 42px;
+  }
+
+  .mini-rank-text {
+    font-size: 1.15rem;
+  }
+
+  .player-avatar-square {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+  }
+
+  .top-player-stats {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(20, 19, 28, 0.72);
+    border: 1px solid rgba(255, 179, 71, 0.24);
+    border-radius: 8px;
+    padding: 5px 12px;
+    margin-top: 2px;
+    margin-bottom: 4px !important;
+  }
+
+  .video-center-play {
+    padding-bottom: 34px;
+  }
+
+  .video-play-fab {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .video-time-label {
+    font-size: 0.7rem !important;
+  }
+
+  .video-volume-group {
+    min-width: auto;
+    max-width: none;
+  }
+
+  .video-volume-slider {
+    display: none;
+  }
+
+  .commentator-audio-bar {
+    padding: 10px !important;
+    row-gap: 6px;
+  }
+
+  .commentator-name-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 8px !important;
+  }
+
+  .commentary-seekbar-group {
+    order: 3;
+    flex-basis: 100%;
+    min-width: 0;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .commentary-volume-inline {
+    order: 2;
+    min-width: auto;
+    margin-left: 0 !important;
+  }
+
+  .commentary-volume-slider,
+  .commentary-volume-pct {
+    display: none;
+  }
+
+  .script-scroll-box {
+    max-height: 110px;
+  }
+
+  .button-pills-row .v-btn {
+    max-width: 100%;
+    font-size: 0.78rem;
+  }
+
+  .beatmap-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: calc(100vw - 90px);
+  }
+
+  .autoplay-unlock-banner {
+    white-space: normal;
+    text-align: center;
+    border-radius: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+    max-width: 360px;
+    padding: 8px 14px !important;
+    justify-content: center;
+  }
+
+  .remark-text-block {
+    min-width: 0;
+  }
 }
 </style>
 

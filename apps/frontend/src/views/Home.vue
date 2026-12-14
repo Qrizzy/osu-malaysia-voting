@@ -54,6 +54,10 @@
                 </v-btn>
               </div>
             </div>
+
+            <div class="mt-4">
+              <PageViewsWidget />
+            </div>
           </div>
 
           <div class="home-hero-right">
@@ -116,6 +120,8 @@
 
 .home-hero-main {
   min-width: 0;
+  position: relative;
+  z-index: 10;
 }
 
 .home-hero-right {
@@ -206,6 +212,7 @@
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator';
 import DailyPerformanceSidebar from '../components/DailyPerformanceSidebar.vue';
+import PageViewsWidget from '../components/PageViewsWidget.vue';
 import PpRecordsSidebar from '../components/PpRecordsSidebar.vue';
 
 const VOTING_CLOSE_DATE = new Date('2026-12-30T23:59:59+08:00');
@@ -213,12 +220,15 @@ const VOTING_CLOSE_DATE = new Date('2026-12-30T23:59:59+08:00');
 @Component({
   components: {
     DailyPerformanceSidebar,
+    PageViewsWidget,
     PpRecordsSidebar,
   },
 })
-export default class Home extends Vue {
+class Home extends Vue {
   get hasVotingEnded(): boolean {
     return new Date() > VOTING_CLOSE_DATE;
   }
 }
+
+export default Home;
 </script>

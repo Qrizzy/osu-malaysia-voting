@@ -8,6 +8,149 @@
     </div>
 
     <div class="pp-records-panel">
+      <!-- Compact Toolbar: Filter Toggle + Sort Select -->
+      <div v-if="!loading && records.length > 0" class="pp-toolbar">
+        <div class="d-flex align-center" style="gap: 4px;">
+          <button
+            type="button"
+            class="pp-tool-btn"
+            :class="{ 'pp-tool-btn--active': filtersOpen || activeFilterCount > 0 }"
+            @click="filtersOpen = !filtersOpen"
+          >
+            <v-icon x-small :color="filtersOpen || activeFilterCount > 0 ? '#1a1a1a' : '#ffb347'" class="mr-1">
+              mdi-filter-variant
+            </v-icon>
+            <span>Filter</span>
+            <span v-if="activeFilterCount > 0" class="pp-filter-badge ml-1">
+              {{ activeFilterCount }}
+            </span>
+          </button>
+
+          <button
+            v-if="activeFilterCount > 0"
+            type="button"
+            class="pp-clear-icon-btn"
+            title="Clear all filters"
+            @click="resetFilters"
+          >
+            <v-icon x-small color="#ffcc80">mdi-close</v-icon>
+          </button>
+        </div>
+
+        <div class="pp-sort-wrap">
+          <v-icon x-small color="#ffb347" class="mr-1">mdi-sort</v-icon>
+          <div class="pp-sort-dropdown">
+            <button
+              type="button"
+              class="pp-tool-btn pp-sort-trigger"
+              :class="{ 'pp-tool-btn--active': sortMenuOpen }"
+              @click.stop="sortMenuOpen = !sortMenuOpen"
+              aria-haspopup="listbox"
+              :aria-expanded="String(sortMenuOpen)"
+            >
+              <span>{{ currentSortLabel }}</span>
+              <v-icon x-small :color="sortMenuOpen ? '#1a1a1a' : '#ffcc80'" class="ml-1">
+                {{ sortMenuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+              </v-icon>
+            </button>
+
+            <transition name="pp-menu-fade">
+              <div v-if="sortMenuOpen" class="pp-sort-menu" role="listbox">
+                <button
+                  v-for="opt in sortOptions"
+                  :key="opt.value"
+                  type="button"
+                  class="pp-sort-option"
+                  :class="{ 'pp-sort-option--active': sortBy === opt.value }"
+                  @click.stop="selectSort(opt.value)"
+                >
+                  {{ opt.label }}
+                </button>
+              </div>
+            </transition>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Filter Drawer -->
+      <v-expand-transition>
+        <div v-if="filtersOpen && !loading && records.length > 0" class="pp-filter-drawer">
+          <!-- Year (Single-select) -->
+          <div v-if="availableYears.length > 0" class="pp-filter-group">
+            <span class="pp-filter-label">Year</span>
+            <div class="pp-chip-row">
+              <button
+                type="button"
+                class="pp-filter-chip"
+                :class="{ 'pp-filter-chip--active': selectedYear === '' }"
+                @click="selectedYear = ''"
+              >
+                All
+              </button>
+              <button
+                v-for="year in availableYears"
+                :key="'yr-' + year"
+                type="button"
+                class="pp-filter-chip"
+                :class="{ 'pp-filter-chip--active': selectedYear === year }"
+                @click="toggleYear(year)"
+              >
+                {{ year }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Player (Available names) -->
+          <div v-if="availablePlayers.length > 0" class="pp-filter-group">
+            <span class="pp-filter-label">Player</span>
+            <select v-model="selectedPlayer" class="pp-select pp-select--full" aria-label="Filter by player">
+              <option value="">All players ({{ availablePlayers.length }})</option>
+              <option
+                v-for="p in availablePlayers"
+                :key="'pl-' + p.username"
+                :value="p.username"
+              >
+                {{ p.username }} ({{ p.count }})
+              </option>
+            </select>
+          </div>
+
+          <!-- Mods (Multi-select) -->
+          <div v-if="availableMods.length > 0" class="pp-filter-group">
+            <span class="pp-filter-label">Mods (multi)</span>
+            <div class="pp-chip-row">
+              <button
+                v-for="mod in availableMods"
+                :key="'fm-' + mod"
+                type="button"
+                :class="[
+                  'pp-mod-filter-chip',
+                  modBadgeClass(mod),
+                  { 'pp-mod-filter-chip--active': isModSelected(mod) }
+                ]"
+                @click="toggleMod(mod)"
+              >
+                {{ mod }}
+              </button>
+            </div>
+          </div>
+
+          <div class="pp-filter-footer">
+            <span class="pp-filter-count">
+              {{ filteredAndSortedRecords.length }} / {{ records.length }} plays
+            </span>
+            <button
+              v-if="activeFilterCount > 0"
+              type="button"
+              class="pp-reset-link"
+              @click="resetFilters"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      </v-expand-transition>
+
       <!-- Loading Skeletons -->
       <div v-if="loading" class="pp-records-list">
         <div v-for="n in 4" :key="'skel-' + n" class="pp-record-skeleton">
@@ -29,15 +172,15 @@
       </div>
 
       <!-- Populated Score Cards -->
-      <div v-else-if="records.length > 0" class="pp-records-list">
+      <div v-else-if="filteredAndSortedRecords.length > 0" class="pp-records-list">
         <a
-          v-for="record in records"
+          v-for="record in filteredAndSortedRecords"
           :key="record.scoreId || `${record.rank}-${record.player.id}-${record.beatmap.id}`"
           :href="record.scoreUrl || record.beatmap.url"
           target="_blank"
           rel="noopener noreferrer"
           class="pp-record-card text-decoration-none"
-          :title="`${record.player.username} — ${record.beatmap.artist} - ${record.beatmap.title} [${record.beatmap.difficulty}] (${formatPp(record.pp)}pp)`"
+          :title="`${record.player.username} — ${record.beatmap.artist} - ${record.beatmap.title} [${record.beatmap.difficulty}] (${formatPp(record.pp)}pp${formatFullDate(record.endedAt) ? ' · ' + formatFullDate(record.endedAt) : ''})`"
         >
           <!-- Blurred & Dimmed Beatmap Cover Background -->
           <div
@@ -103,13 +246,20 @@
                 </div>
               </div>
 
-              <!-- Bottom Stats Row: combo/maxcombo, acc%, pp -->
+              <!-- Bottom Stats Row: combo/maxcombo, acc%, year, pp -->
               <div class="pp-stats-row">
                 <span class="pp-stat-combo">
                   {{ formatCombo(record.combo, record.beatmap.maxCombo) }}
                 </span>
                 <span class="pp-stat-acc">
                   {{ formatAccuracy(record.accuracy) }}
+                </span>
+                <span
+                  v-if="playYear(record.endedAt)"
+                  class="pp-stat-year"
+                  :title="formatFullDate(record.endedAt)"
+                >
+                  {{ playYear(record.endedAt) }}
                 </span>
                 <span class="pp-stat-pp">
                   {{ formatPp(record.pp) }}pp
@@ -118,6 +268,17 @@
             </div>
           </div>
         </a>
+      </div>
+
+      <!-- Filtered Empty State -->
+      <div v-else-if="records.length > 0" class="pp-empty-state pa-4 text-center">
+        <v-icon size="28" color="#ffb347" class="mb-2">mdi-filter-off-outline</v-icon>
+        <div class="subtitle-2 white--text font-weight-bold mb-1">
+          No plays match your filters
+        </div>
+        <button type="button" class="pp-tool-btn pp-tool-btn--active mt-2" @click="resetFilters">
+          Clear filters
+        </button>
       </div>
 
       <!-- Empty / Waiting State -->
@@ -183,6 +344,7 @@ const MOD_PRIORITY: Record<string, number> = {
   PF: 85,
   NF: 90,
   SO: 95,
+  NM: 100,
 };
 
 const PREVIEW_RECORDS: PpRecordEntry[] = [
@@ -210,6 +372,7 @@ const PREVIEW_RECORDS: PpRecordEntry[] = [
     pp: 1284,
     grade: 'SH',
     mods: ['HD', 'DT'],
+    endedAt: '2026-08-14T12:00:00Z',
   },
   {
     rank: 2,
@@ -235,6 +398,7 @@ const PREVIEW_RECORDS: PpRecordEntry[] = [
     pp: 1215,
     grade: 'S',
     mods: ['DT'],
+    endedAt: '2025-11-02T10:00:00Z',
   },
   {
     rank: 3,
@@ -260,6 +424,7 @@ const PREVIEW_RECORDS: PpRecordEntry[] = [
     pp: 1142,
     grade: 'A',
     mods: ['HD', 'HR'],
+    endedAt: '2025-04-19T16:30:00Z',
   },
   {
     rank: 4,
@@ -285,16 +450,133 @@ const PREVIEW_RECORDS: PpRecordEntry[] = [
     pp: 1098,
     grade: 'XH',
     mods: ['HD', 'NC'],
+    endedAt: '2024-09-10T08:15:00Z',
   },
 ];
 
 @Component
-export default class PpRecordsSidebar extends Vue {
+class PpRecordsSidebar extends Vue {
   records: PpRecordEntry[] = [];
   loading = true;
   error = false;
 
+  // Filter & sort state
+  filtersOpen = false;
+  sortMenuOpen = false;
+  selectedYear = '';
+  selectedPlayer = '';
+  selectedMods: string[] = [];
+  sortBy: 'pp-desc' | 'pp-asc' | 'acc-desc' | 'combo-desc' | 'newest' | 'oldest' = 'pp-desc';
+  outsideClickHandler: (() => void) | null = null;
+
+  sortOptions: Array<{ value: 'pp-desc' | 'pp-asc' | 'acc-desc' | 'combo-desc' | 'newest' | 'oldest'; label: string }> = [
+    { value: 'pp-desc', label: 'PP ↓' },
+    { value: 'pp-asc', label: 'PP ↑' },
+    { value: 'acc-desc', label: 'Acc ↓' },
+    { value: 'combo-desc', label: 'Combo ↓' },
+    { value: 'newest', label: 'Newest' },
+    { value: 'oldest', label: 'Oldest' },
+  ];
+
+  get currentSortLabel(): string {
+    const found = this.sortOptions.find((o) => o.value === this.sortBy);
+    return found ? found.label : 'PP ↓';
+  }
+
+  get availableYears(): string[] {
+    const years = new Set<string>();
+    for (const r of this.records) {
+      const y = this.playYear(r.endedAt);
+      if (y) years.add(y);
+    }
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }
+
+  get availablePlayers(): Array<{ username: string; count: number }> {
+    const counts = new Map<string, number>();
+    for (const r of this.records) {
+      const name = r.player && r.player.username ? r.player.username : '';
+      if (!name) continue;
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([username, count]) => ({ username, count }))
+      .sort((a, b) => a.username.localeCompare(b.username, undefined, { sensitivity: 'base' }));
+  }
+
+  get availableMods(): string[] {
+    const mods = new Set<string>();
+    let hasNoMod = false;
+    for (const r of this.records) {
+      if (!r.mods || r.mods.length === 0) {
+        hasNoMod = true;
+      } else {
+        for (const m of r.mods) {
+          if (m) mods.add(m.toUpperCase());
+        }
+      }
+    }
+    const list = this.sortedMods(Array.from(mods));
+    if (hasNoMod) list.push('NM');
+    return list;
+  }
+
+  get activeFilterCount(): number {
+    let count = 0;
+    if (this.selectedYear) count++;
+    if (this.selectedPlayer) count++;
+    if (this.selectedMods.length > 0) count += this.selectedMods.length;
+    return count;
+  }
+
+  get filteredAndSortedRecords(): PpRecordEntry[] {
+    const filtered = this.records.filter((r) => {
+      if (this.selectedYear && this.playYear(r.endedAt) !== this.selectedYear) {
+        return false;
+      }
+
+      if (this.selectedPlayer && (!r.player || r.player.username !== this.selectedPlayer)) {
+        return false;
+      }
+
+      if (this.selectedMods.length > 0) {
+        const recordMods = (r.mods || []).map((m) => m.toUpperCase());
+        if (this.selectedMods.includes('NM')) {
+          if (recordMods.length > 0) return false;
+        } else {
+          const hasAll = this.selectedMods.every((m) => recordMods.includes(m));
+          if (!hasAll) return false;
+        }
+      }
+
+      return true;
+    });
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (this.sortBy === 'pp-asc') return a.pp - b.pp;
+      if (this.sortBy === 'acc-desc') return b.accuracy - a.accuracy || b.pp - a.pp;
+      if (this.sortBy === 'combo-desc') return b.combo - a.combo || b.pp - a.pp;
+      if (this.sortBy === 'newest') {
+        return this.parseTimestamp(b.endedAt) - this.parseTimestamp(a.endedAt) || b.pp - a.pp;
+      }
+      if (this.sortBy === 'oldest') {
+        const ta = this.parseTimestamp(a.endedAt) || Number.MAX_SAFE_INTEGER;
+        const tb = this.parseTimestamp(b.endedAt) || Number.MAX_SAFE_INTEGER;
+        return ta - tb || b.pp - a.pp;
+      }
+      return b.pp - a.pp;
+    });
+
+    return sorted;
+  }
+
   async mounted() {
+    this.outsideClickHandler = () => {
+      this.sortMenuOpen = false;
+    };
+    document.addEventListener('click', this.outsideClickHandler);
+
     if (this.$route && this.$route.query && this.$route.query.previewPp !== undefined) {
       this.records = PREVIEW_RECORDS;
       this.loading = false;
@@ -302,6 +584,17 @@ export default class PpRecordsSidebar extends Vue {
     }
 
     await this.loadRecords();
+  }
+
+  beforeDestroy() {
+    if (this.outsideClickHandler) {
+      document.removeEventListener('click', this.outsideClickHandler);
+    }
+  }
+
+  selectSort(value: 'pp-desc' | 'pp-asc' | 'acc-desc' | 'combo-desc' | 'newest' | 'oldest') {
+    this.sortBy = value;
+    this.sortMenuOpen = false;
   }
 
   async loadRecords() {
@@ -353,6 +646,61 @@ export default class PpRecordsSidebar extends Vue {
 
     this.error = true;
     this.loading = false;
+  }
+
+  toggleYear(year: string) {
+    this.selectedYear = this.selectedYear === year ? '' : year;
+  }
+
+  isModSelected(mod: string): boolean {
+    return this.selectedMods.includes(mod.toUpperCase());
+  }
+
+  toggleMod(mod: string) {
+    const upper = mod.toUpperCase();
+    if (upper === 'NM') {
+      this.selectedMods = this.selectedMods.includes('NM') ? [] : ['NM'];
+      return;
+    }
+
+    const withoutNm = this.selectedMods.filter((m) => m !== 'NM');
+    if (withoutNm.includes(upper)) {
+      this.selectedMods = withoutNm.filter((m) => m !== upper);
+    } else {
+      this.selectedMods = this.sortedMods([...withoutNm, upper]);
+    }
+  }
+
+  resetFilters() {
+    this.selectedYear = '';
+    this.selectedPlayer = '';
+    this.selectedMods = [];
+  }
+
+  playYear(endedAt?: string | null): string {
+    if (!endedAt || typeof endedAt !== 'string') return '';
+    const match = endedAt.match(/^(\d{4})/);
+    if (match) return match[1];
+    const d = new Date(endedAt);
+    return isNaN(d.getTime()) ? '' : String(d.getUTCFullYear());
+  }
+
+  parseTimestamp(endedAt?: string | null): number {
+    if (!endedAt) return 0;
+    const ms = Date.parse(endedAt);
+    return isNaN(ms) ? 0 : ms;
+  }
+
+  formatFullDate(endedAt?: string | null): string {
+    if (!endedAt) return '';
+    const d = new Date(endedAt);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
   }
 
   formatGrade(grade: string): string {
@@ -409,6 +757,8 @@ export default class PpRecordsSidebar extends Vue {
     return num.toLocaleString('en-US');
   }
 }
+
+export default PpRecordsSidebar;
 </script>
 
 <style lang="scss" scoped>
@@ -445,13 +795,291 @@ export default class PpRecordsSidebar extends Vue {
   max-height: 100%;
 }
 
+/* TOOLBAR & FILTER DRAWER */
+.pp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.pp-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 179, 71, 0.3);
+  color: #e4e4ec;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.16s ease;
+}
+
+.pp-tool-btn:hover {
+  border-color: #ffb347;
+  background: rgba(255, 179, 71, 0.14);
+}
+
+.pp-tool-btn--active {
+  background: #ffb347;
+  border-color: #ffb347;
+  color: #1a1a1a;
+}
+
+.pp-tool-btn--active:hover {
+  background: #ff9f1c;
+}
+
+.pp-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(26, 26, 26, 0.22);
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.pp-clear-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255, 179, 71, 0.14);
+  border: 1px solid rgba(255, 179, 71, 0.35);
+  cursor: pointer;
+  outline: none;
+}
+
+.pp-clear-icon-btn:hover {
+  background: rgba(255, 179, 71, 0.28);
+}
+
+.pp-sort-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pp-sort-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.pp-sort-trigger {
+  padding: 3px 7px 3px 9px;
+  white-space: nowrap;
+}
+
+.pp-sort-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 102px;
+  background: rgba(15, 16, 24, 0.98);
+  border: 1px solid rgba(255, 179, 71, 0.42);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pp-sort-option {
+  width: 100%;
+  text-align: left;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: #d6d6e0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.pp-sort-option:hover {
+  background: rgba(255, 179, 71, 0.14);
+  color: #ffffff;
+}
+
+.pp-sort-option--active {
+  background: #ffb347;
+  color: #1a1a1a;
+}
+
+.pp-sort-option--active:hover {
+  background: #ff9f1c;
+  color: #1a1a1a;
+}
+
+.pp-menu-fade-enter-active,
+.pp-menu-fade-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.pp-menu-fade-enter,
+.pp-menu-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.pp-select {
+  background: #181924;
+  color: #f3f4f6;
+  border: 1px solid rgba(255, 179, 71, 0.3);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.16s ease;
+}
+
+.pp-select:focus,
+.pp-select:hover {
+  border-color: #ffb347;
+}
+
+.pp-select option {
+  background: #181924;
+  color: #f3f4f6;
+}
+
+.pp-select--full {
+  width: 100%;
+  padding: 4px 7px;
+}
+
+.pp-filter-drawer {
+  background: rgba(12, 12, 18, 0.85);
+  border: 1px solid rgba(255, 179, 71, 0.24);
+  border-radius: 8px;
+  padding: 7px 8px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pp-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pp-filter-label {
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #9e9eb0;
+}
+
+.pp-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pp-filter-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d6d6e0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.pp-filter-chip:hover {
+  border-color: rgba(255, 179, 71, 0.6);
+  color: #ffffff;
+}
+
+.pp-filter-chip--active {
+  background: #ffb347;
+  border-color: #ffb347;
+  color: #1a1a1a;
+}
+
+.pp-mod-filter-chip {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  outline: none;
+  opacity: 0.58;
+  transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pp-mod-filter-chip:hover {
+  opacity: 0.9;
+}
+
+.pp-mod-filter-chip--active {
+  opacity: 1;
+  box-shadow: 0 0 0 1.5px #ffb347;
+}
+
+.pp-filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pp-filter-count {
+  font-size: 0.66rem;
+  color: #9e9eb0;
+  font-weight: 600;
+}
+
+.pp-reset-link {
+  background: transparent;
+  border: none;
+  color: #ffcc80;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  outline: none;
+}
+
+.pp-reset-link:hover {
+  text-decoration: underline;
+}
+
 .pp-records-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 396px;
+  max-height: 368px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -575,7 +1203,7 @@ export default class PpRecordsSidebar extends Vue {
   position: absolute;
   top: 2px;
   left: 2px;
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   font-weight: 900;
   line-height: 1;
   padding: 2px 4px;
@@ -605,7 +1233,7 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pp-map-meta {
@@ -647,14 +1275,14 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: 3px;
 }
 
 .pp-grade-badge {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 900;
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
   border: 1px solid transparent;
   line-height: 1.2;
   text-shadow: none;
@@ -705,7 +1333,7 @@ export default class PpRecordsSidebar extends Vue {
 }
 
 .pp-mod-badge {
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   font-weight: 800;
   padding: 1px 4px;
   border-radius: 3px;
@@ -714,31 +1342,31 @@ export default class PpRecordsSidebar extends Vue {
   text-shadow: none;
 }
 
-.pp-mod-badge.mod-hd {
+.mod-hd {
   background: rgba(42, 34, 12, 0.88);
   color: #facc15;
   border-color: rgba(250, 204, 21, 0.45);
 }
 
-.pp-mod-badge.mod-dt {
+.mod-dt {
   background: rgba(36, 20, 48, 0.88);
   color: #c084fc;
   border-color: rgba(192, 132, 252, 0.45);
 }
 
-.pp-mod-badge.mod-hr {
+.mod-hr {
   background: rgba(48, 18, 22, 0.88);
   color: #f87171;
   border-color: rgba(248, 113, 113, 0.45);
 }
 
-.pp-mod-badge.mod-ez {
+.mod-ez {
   background: rgba(18, 42, 28, 0.88);
   color: #4ade80;
   border-color: rgba(74, 222, 128, 0.45);
 }
 
-.pp-mod-badge.mod-default {
+.mod-default {
   background: rgba(24, 24, 34, 0.88);
   color: #e5e7eb;
   border-color: rgba(255, 255, 255, 0.3);
@@ -749,28 +1377,41 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 4px;
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .pp-stat-combo {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 600;
   color: #e2e2ea;
   white-space: nowrap;
 }
 
 .pp-stat-acc {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 700;
   color: #ffffff;
   white-space: nowrap;
 }
 
+.pp-stat-year {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #c8cad6;
+  background: rgba(14, 14, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
 .pp-stat-pp {
-  font-size: 0.71rem;
+  font-size: 0.7rem;
   font-weight: 900;
   padding: 1px 6px;
   border-radius: 4px;
@@ -786,8 +1427,8 @@ export default class PpRecordsSidebar extends Vue {
 .pp-record-skeleton {
   display: flex;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 9px;
+  padding: 6px 8px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 179, 71, 0.14);
   animation: skelPulse 1.5s ease-in-out infinite;
@@ -813,23 +1454,23 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
 }
 
 .skel-line {
-  height: 10px;
+  height: 9px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.08);
 }
 
 .skel-name {
-  width: 56px;
-  height: 9px;
+  width: 52px;
+  height: 8px;
 }
 
 .skel-title {
   width: 78%;
-  height: 12px;
+  height: 11px;
 }
 
 .skel-artist {
@@ -844,15 +1485,15 @@ export default class PpRecordsSidebar extends Vue {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .skel-stat {
-  width: 56px;
+  width: 50px;
 }
 
 .skel-pp {
-  width: 52px;
+  width: 48px;
   background: rgba(255, 179, 71, 0.18);
 }
 
@@ -872,7 +1513,7 @@ export default class PpRecordsSidebar extends Vue {
   }
 
   .pp-records-list {
-    max-height: 400px;
+    max-height: 380px;
   }
 }
 </style>

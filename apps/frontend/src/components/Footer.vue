@@ -30,7 +30,7 @@
   import { Component, Vue } from 'vue-property-decorator';
 
   @Component
-  export default class Footer extends Vue {
+  class Footer extends Vue {
     get isHome(): boolean {
       return this.$route.name === 'Home' || this.$route.path === '/';
     }
@@ -39,4 +39,6 @@
       return this.isHome && Boolean(this.$vuetify && this.$vuetify.breakpoint && this.$vuetify.breakpoint.lgAndUp);
     }
   }
+
+  export default Footer;
 </script>

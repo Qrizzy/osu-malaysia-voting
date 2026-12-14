@@ -13,6 +13,7 @@ TOP_PLAYS_LIMIT = "50"
 DAILY_SCAN_PAGES = "1"
 # Restrict to "https://osumy.chiyuu.me" once deployed, or keep "*" for local dev + prod
 ALLOWED_ORIGIN = "*"
+ALLOWED_VIEWS_ORIGINS = "https://osumy.chiyuu.me,http://localhost:4200,http://127.0.0.1:4200"
 # Optional: comma-separated osu! user IDs to always scan in addition to top 40 MY (e.g. "12345,67890")
 EXTRA_PLAYER_IDS = ""
 

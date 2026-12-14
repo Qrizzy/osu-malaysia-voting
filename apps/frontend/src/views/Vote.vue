@@ -233,7 +233,7 @@
       ChoiceSelect
     }
   })
-  export default class Vote extends Vue {
+  class Vote extends Vue {
     @auth.State currentUser!: any;
 
     devProgress: any = null;
@@ -362,4 +362,6 @@
       this.remark({ voteRank, remarks });
     }
   }
+
+  export default Vote;
 </script>

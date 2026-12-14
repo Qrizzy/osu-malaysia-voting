@@ -1,11 +1,14 @@
 /**
- * Cloudflare Worker: osu! Malaysia PP Records & Daily Performance Tracker
+ * Cloudflare Worker: osu! Malaysia PP Records, Daily Performance & Page Views Tracker
  *
  * Endpoints:
- *   GET /          -> All-time highest osu!standard PP plays by Malaysian players
- *   GET /daily     -> Daily performance changes (UTC+8 MYT) for MY players who gained PP
- *                     or dropped in country rank
- *   GET /health    -> Worker status & KV binding check
+ *   GET  /         -> Top 50 all-time highest osu!standard PP plays by Malaysian players
+ *   GET  /daily    -> Completed previous-day (UTC+8 MYT) daily performance for top 50 MY players,
+ *                     published automatically every 12:00 AM MYT (falls back to live Day-1 gains
+ *                     until the first midnight rollover completes)
+ *   GET  /views    -> Read total page views & top visitor countries (Cloudflare GeoIP)
+ *   POST /views    -> Increment page view count for visitor's country and return updated stats
+ *   GET  /health   -> Worker status & KV binding check
  *
  * Subrequest budget per scheduled refresh (Cloudflare Workers Free Plan limit = 50):
  *   1 (OAuth token) + 1 (MY rankings p1 = top 50) + 40 (top 40 best scores) + 1 (beatmaps batch) = 43 <= 50
@@ -16,13 +19,22 @@ const OSU_API_BASE = 'https://osu.ppy.sh/api/v2';
 const OSU_API_VERSION = '20220705';
 
 const KV_PP_KEY = 'pp_records_v1';
-const KV_DAILY_KEY = 'daily_performance_v1';
+const KV_DAILY_LIVE_KEY = 'daily_performance_v1';
+const KV_DAILY_PUBLISHED_KEY = 'daily_published_v1';
 const KV_DAILY_BASELINE_KEY = 'daily_baseline_v1';
 const KV_DAILY_LATEST_KEY = 'daily_latest_v1';
+const KV_VIEWS_KEY = 'page_views_v1';
+const KV_VIEW_DEDUPE_PREFIX = 'view_dedupe_v1:';
+const VIEW_COOLDOWN_SECONDS = 86400; // 24 hours per unique visitor
+
+const BOT_UA_PATTERN =
+  /bot|crawl|spider|slurp|mediapartners|bingpreview|facebookexternalhit|facebot|discordbot|twitterbot|whatsapp|telegrambot|slackbot|linkedinbot|pinterest|embedly|quora|outbrain|vkshare|w3c_validator|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|headless|phantomjs|puppeteer|playwright|selenium|webdriver|curl|wget|python-requests|python-urllib|axios|node-fetch|go-http-client|java\/|httpclient|okhttp|libwww|postman|insomnia|bytespider|gptbot|claudebot|anthropic-ai|ccbot|ahrefs|semrush|mj12bot|dotbot|petalbot|yandex|baiduspider|duckduckbot|sogou|exabot|ia_archiver/i;
+
+const memoryViewDedupe = new Map();
 
 const CACHE_TTL_SECONDS = 1800; // 30 minutes
 const MAX_SAFE_PLAYERS = 40; // Keep total subrequests safely <= 45 (under 50 limit)
-const MAX_DAILY_PAGES = 3; // 3 pages * 50 = top 150 MY players
+const MAX_DAILY_PAGES = 3;
 
 let memoryPpCache = {
   payload: null,
@@ -32,8 +44,15 @@ let memoryPpCache = {
 let memoryDailyState = {
   baseline: null,
   latest: null,
-  payload: null,
+  published: null,
+  live: null,
   expiresAt: 0,
+};
+
+let memoryViewsState = {
+  total: 0,
+  countries: {},
+  updatedAt: null,
 };
 
 let tokenCache = {
@@ -54,7 +73,7 @@ function getCorsHeaders(env) {
   const origin = (env && env.ALLOWED_ORIGIN) || '*';
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
   };
@@ -210,66 +229,27 @@ function buildSnapshotMap(players) {
   return map;
 }
 
-async function readKvJson(env, key) {
-  if (!env.PP_RECORDS_KV) return null;
-  try {
-    const raw = await env.PP_RECORDS_KV.get(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-async function computeAndStoreDailyPerformance(env, country, livePlayers) {
-  const nowIso = new Date().toISOString();
-  const todayMyt = getMalaysiaDateString();
-  const hasKv = Boolean(env.PP_RECORDS_KV);
-
-  let baseline = hasKv ? await readKvJson(env, KV_DAILY_BASELINE_KEY) : memoryDailyState.baseline;
-  const previousLatest = hasKv ? await readKvJson(env, KV_DAILY_LATEST_KEY) : memoryDailyState.latest;
-
-  let baselineDirty = false;
-
-  if (!baseline || !baseline.players || typeof baseline.players !== 'object') {
-    baseline = {
-      date: todayMyt,
-      capturedAt: nowIso,
-      players: buildSnapshotMap(livePlayers),
-    };
-    baselineDirty = true;
-  } else if (baseline.date !== todayMyt) {
-    // New Malaysia calendar day (UTC+8): roll over using the last recorded snapshot as today's baseline
-    const rolloverPlayers =
-      previousLatest && previousLatest.players && Object.keys(previousLatest.players).length > 0
-        ? previousLatest.players
-        : buildSnapshotMap(livePlayers);
-
-    baseline = {
-      date: todayMyt,
-      capturedAt: (previousLatest && previousLatest.capturedAt) || nowIso,
-      players: rolloverPlayers,
-    };
-    baselineDirty = true;
-  }
-
-  const dailyPlayers = [];
+function computeDiffList(baselinePlayersMap, livePlayers, seedMissingIntoMap) {
+  const results = [];
+  let seededAny = false;
 
   for (const current of livePlayers) {
     const key = String(current.id);
-    const base = baseline.players[key];
+    const base = baselinePlayersMap[key];
 
     if (!base) {
-      // Newly entered top 50 mid-day: seed into today's baseline so subsequent gains are tracked accurately
-      baseline.players[key] = {
-        id: current.id,
-        username: current.username,
-        globalRank: current.globalRank,
-        countryRank: current.countryRank,
-        accuracy: current.accuracy,
-        rankedScore: current.rankedScore,
-        pp: current.pp,
-      };
-      baselineDirty = true;
+      if (seedMissingIntoMap) {
+        baselinePlayersMap[key] = {
+          id: current.id,
+          username: current.username,
+          globalRank: current.globalRank,
+          countryRank: current.countryRank,
+          accuracy: current.accuracy,
+          rankedScore: current.rankedScore,
+          pp: current.pp,
+        };
+        seededAny = true;
+      }
       continue;
     }
 
@@ -285,12 +265,12 @@ async function computeAndStoreDailyPerformance(env, country, livePlayers) {
     const gainedPp = ppDiff >= 0.01;
     const countryRankDown = countryRankDiff < 0;
 
-    // Only include players who gained PP today OR whose country rank dropped today
+    // Only include players who gained PP OR whose country rank dropped
     if (!gainedPp && !countryRankDown) {
       continue;
     }
 
-    dailyPlayers.push({
+    results.push({
       id: current.id,
       username: current.username,
       avatarUrl: current.avatarUrl,
@@ -314,7 +294,7 @@ async function computeAndStoreDailyPerformance(env, country, livePlayers) {
   }
 
   // Sort: PP gainers first by highest ppDiff desc; then country-rank-down-only players by countryRank asc
-  dailyPlayers.sort((a, b) => {
+  results.sort((a, b) => {
     const aGained = a.ppDiff >= 0.01 ? 1 : 0;
     const bGained = b.ppDiff >= 0.01 ? 1 : 0;
     if (aGained !== bGained) return bGained - aGained;
@@ -322,42 +302,113 @@ async function computeAndStoreDailyPerformance(env, country, livePlayers) {
     return a.countryRank - b.countryRank;
   });
 
+  return { results, seededAny };
+}
+
+async function readKvJson(env, key) {
+  if (!env.PP_RECORDS_KV) return null;
+  try {
+    const raw = await env.PP_RECORDS_KV.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function computeAndStoreDailyPerformance(env, country, livePlayers) {
+  const nowIso = new Date().toISOString();
+  const todayMyt = getMalaysiaDateString();
+  const hasKv = Boolean(env.PP_RECORDS_KV);
+
+  let baseline = hasKv ? await readKvJson(env, KV_DAILY_BASELINE_KEY) : memoryDailyState.baseline;
+  let published = hasKv ? await readKvJson(env, KV_DAILY_PUBLISHED_KEY) : memoryDailyState.published;
+
+  let baselineDirty = false;
+  let publishedDirty = false;
+
+  if (!baseline || !baseline.players || typeof baseline.players !== 'object') {
+    // First-ever initialization: capture baseline for today
+    baseline = {
+      date: todayMyt,
+      capturedAt: nowIso,
+      players: buildSnapshotMap(livePlayers),
+    };
+    baselineDirty = true;
+  } else if (baseline.date !== todayMyt) {
+    // 12:00 AM MYT rollover!
+    // Publish the completed day's (baseline.date) full 24h performance using the midnight snapshot
+    const completed = computeDiffList(baseline.players, livePlayers, false);
+    published = {
+      country,
+      date: baseline.date,
+      toDate: todayMyt,
+      timezone: 'UTC+8',
+      mode: 'midnight_summary',
+      baselineCapturedAt: baseline.capturedAt,
+      updatedAt: nowIso,
+      scannedPlayers: livePlayers.length,
+      hasKv,
+      players: completed.results,
+    };
+    publishedDirty = true;
+
+    // Reset baseline to the fresh 12:00 AM MYT snapshot for the new day
+    baseline = {
+      date: todayMyt,
+      capturedAt: nowIso,
+      players: buildSnapshotMap(livePlayers),
+    };
+    baselineDirty = true;
+  }
+
+  // Compute today's live in-progress diffs against today's baseline
+  const liveDiff = computeDiffList(baseline.players, livePlayers, true);
+  if (liveDiff.seededAny) {
+    baselineDirty = true;
+  }
+
+  const livePayload = {
+    country,
+    date: todayMyt,
+    timezone: 'UTC+8',
+    mode: 'live_today',
+    baselineCapturedAt: baseline.capturedAt,
+    updatedAt: nowIso,
+    scannedPlayers: livePlayers.length,
+    hasKv,
+    players: liveDiff.results,
+  };
+
   const latestSnapshot = {
     date: todayMyt,
     capturedAt: nowIso,
     players: buildSnapshotMap(livePlayers),
   };
 
-  const payload = {
-    country,
-    date: todayMyt,
-    timezone: 'UTC+8',
-    baselineCapturedAt: baseline.capturedAt,
-    updatedAt: nowIso,
-    scannedPlayers: livePlayers.length,
-    hasKv,
-    players: dailyPlayers,
-  };
-
   memoryDailyState = {
     baseline,
     latest: latestSnapshot,
-    payload,
+    published,
+    live: livePayload,
     expiresAt: Date.now() + CACHE_TTL_SECONDS * 1000,
   };
 
   if (hasKv) {
     const writes = [
       env.PP_RECORDS_KV.put(KV_DAILY_LATEST_KEY, JSON.stringify(latestSnapshot)),
-      env.PP_RECORDS_KV.put(KV_DAILY_KEY, JSON.stringify(payload)),
+      env.PP_RECORDS_KV.put(KV_DAILY_LIVE_KEY, JSON.stringify(livePayload)),
     ];
     if (baselineDirty) {
       writes.push(env.PP_RECORDS_KV.put(KV_DAILY_BASELINE_KEY, JSON.stringify(baseline)));
     }
+    if (publishedDirty && published) {
+      writes.push(env.PP_RECORDS_KV.put(KV_DAILY_PUBLISHED_KEY, JSON.stringify(published)));
+    }
     await Promise.all(writes);
   }
 
-  return payload;
+  // Return yesterday's published midnight summary once available; on Day 1 fall back to live today
+  return published || livePayload;
 }
 
 async function fetchPpRecords(env, preloadedRankedPlayers, existingToken) {
@@ -556,7 +607,7 @@ async function refreshAllAndStore(env) {
   const token = await getAccessToken(env);
   const rankedPlayers = await fetchCountryRankings(country, dailyPages, token);
 
-  // Update daily performance snapshot + compute diffs
+  // Update daily performance snapshot + midnight publish if 12:00 AM MYT rolled over
   const dailyPayload = await computeAndStoreDailyPerformance(env, country, rankedPlayers);
 
   // Reuse page 1 ranked players to refresh PP records
@@ -577,6 +628,134 @@ async function refreshAllAndStore(env) {
   }
 
   return { ppPayload, dailyPayload };
+}
+
+function formatViewsResponse(state, hasKv) {
+  const countriesObj = (state && state.countries) || {};
+  const countries = Object.entries(countriesObj)
+    .map(([code, count]) => ({ code, count: Number(count) || 0 }))
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+
+  return {
+    total: Number((state && state.total) || 0),
+    countries,
+    updatedAt: (state && state.updatedAt) || null,
+    hasKv,
+  };
+}
+
+function normalizeCountryCode(raw) {
+  if (!raw || typeof raw !== 'string') return 'XX';
+  const code = raw.trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(code) && code !== 'T1') return code;
+  return 'XX';
+}
+
+function isLikelyBotOrPrefetch(request, env) {
+  const ua = (request.headers.get('User-Agent') || '').trim();
+  if (!ua || ua.length < 15 || BOT_UA_PATTERN.test(ua)) {
+    return true;
+  }
+
+  // Ignore browser link prefetch/prerender requests
+  const purpose = (
+    request.headers.get('Sec-Purpose') ||
+    request.headers.get('Purpose') ||
+    ''
+  ).toLowerCase();
+  if (purpose.includes('prefetch') || purpose.includes('prerender')) {
+    return true;
+  }
+
+  // Require real browser Origin header matching allowed site (blocks raw curl/scripts)
+  const origin = (request.headers.get('Origin') || '').trim().toLowerCase();
+  if (!origin) {
+    return true;
+  }
+
+  const allowedRaw = (env && env.ALLOWED_VIEWS_ORIGINS) || 'https://osumy.chiyuu.me,http://localhost:4200,http://127.0.0.1:4200';
+  const allowedList = allowedRaw
+    .split(',')
+    .map((s) => s.trim().toLowerCase().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (allowedList.length > 0 && !allowedList.includes('*')) {
+    const normalizedOrigin = origin.replace(/\/+$/, '');
+    if (!allowedList.includes(normalizedOrigin)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+async function computeVisitorHash(request) {
+  const ip = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
+  const ua = request.headers.get('User-Agent') || '';
+  const data = new TextEncoder().encode(`${ip}|${ua}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  const bytes = new Uint8Array(digest);
+  let hex = '';
+  for (let i = 0; i < 16; i++) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+async function handleViews(request, env) {
+  const hasKv = Boolean(env.PP_RECORDS_KV);
+  let state = hasKv ? await readKvJson(env, KV_VIEWS_KEY) : memoryViewsState;
+
+  if (!state || typeof state !== 'object') {
+    state = { total: 0, countries: {}, updatedAt: null };
+  }
+  if (!state.countries || typeof state.countries !== 'object') {
+    state.countries = {};
+  }
+
+  let counted = false;
+
+  if (request.method === 'POST' && !isLikelyBotOrPrefetch(request, env)) {
+    const visitorHash = await computeVisitorHash(request);
+    const dedupeKey = `${KV_VIEW_DEDUPE_PREFIX}${visitorHash}`;
+    const now = Date.now();
+
+    let alreadySeen = false;
+    if (hasKv) {
+      const existing = await env.PP_RECORDS_KV.get(dedupeKey);
+      alreadySeen = Boolean(existing);
+    } else {
+      const expiresAt = memoryViewDedupe.get(dedupeKey) || 0;
+      alreadySeen = expiresAt > now;
+    }
+
+    if (!alreadySeen) {
+      const cfCountry = request.cf && request.cf.country;
+      const country = normalizeCountryCode(cfCountry);
+
+      state.total = (Number(state.total) || 0) + 1;
+      state.countries[country] = (Number(state.countries[country]) || 0) + 1;
+      state.updatedAt = new Date().toISOString();
+      counted = true;
+
+      memoryViewsState = state;
+      memoryViewDedupe.set(dedupeKey, now + VIEW_COOLDOWN_SECONDS * 1000);
+
+      if (hasKv) {
+        await Promise.all([
+          env.PP_RECORDS_KV.put(dedupeKey, '1', { expirationTtl: VIEW_COOLDOWN_SECONDS }),
+          env.PP_RECORDS_KV.put(KV_VIEWS_KEY, JSON.stringify(state)),
+        ]);
+      }
+    }
+  } else if (hasKv) {
+    memoryViewsState = state;
+  }
+
+  return jsonResponse({ ...formatViewsResponse(state, hasKv), counted }, env, 200, {
+    'Cache-Control': 'no-store',
+  });
 }
 
 function isAuthorizedRefresh(request, url, env) {
@@ -602,12 +781,24 @@ export default {
       return new Response(null, { status: 204, headers: getCorsHeaders(env) });
     }
 
+    const url = new URL(request.url);
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+
+    // === PAGE VIEWS ENDPOINT: GET /views or POST /views ===
+    if (pathname === '/views') {
+      if (request.method !== 'GET' && request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed' }, env, 405);
+      }
+      try {
+        return await handleViews(request, env);
+      } catch (err) {
+        return jsonResponse({ error: 'Failed to handle page views', detail: err.message }, env, 502);
+      }
+    }
+
     if (request.method !== 'GET') {
       return jsonResponse({ error: 'Method not allowed' }, env, 405);
     }
-
-    const url = new URL(request.url);
-    const pathname = url.pathname.replace(/\/+$/, '') || '/';
 
     if (pathname === '/health') {
       return jsonResponse(
@@ -625,13 +816,21 @@ export default {
 
     // === DAILY PERFORMANCE ENDPOINT: GET /daily ===
     if (pathname === '/daily') {
+      const wantLive = url.searchParams.get('mode') === 'live';
+
       if (forceRefresh) {
         if (!isAuthorizedRefresh(request, url, env)) {
           return jsonResponse({ error: 'Unauthorized refresh request' }, env, 401);
         }
         try {
-          const daily = await refreshDailyOnly(env);
-          return jsonResponse(daily, env, 200, {
+          await refreshDailyOnly(env);
+          const result = wantLive
+            ? (await readKvJson(env, KV_DAILY_LIVE_KEY)) || memoryDailyState.live
+            : (await readKvJson(env, KV_DAILY_PUBLISHED_KEY)) ||
+              (await readKvJson(env, KV_DAILY_LIVE_KEY)) ||
+              memoryDailyState.published ||
+              memoryDailyState.live;
+          return jsonResponse(result, env, 200, {
             'Cache-Control': 'no-store',
             'X-Cache': 'REFRESH',
           });
@@ -640,38 +839,46 @@ export default {
         }
       }
 
-      // 1. Fast path: Cloudflare KV (kept fresh by Cron Trigger)
+      // Check if Malaysia midnight rolled over since baseline was stored
+      const todayMyt = getMalaysiaDateString();
       if (env.PP_RECORDS_KV) {
-        const cached = await env.PP_RECORDS_KV.get(KV_DAILY_KEY);
-        if (cached) {
+        const baseline = await readKvJson(env, KV_DAILY_BASELINE_KEY);
+        if (baseline && baseline.date && baseline.date !== todayMyt) {
           try {
-            const parsed = JSON.parse(cached);
-            if (parsed && parsed.date === getMalaysiaDateString()) {
-              return new Response(cached, {
-                status: 200,
-                headers: {
-                  'Content-Type': 'application/json; charset=utf-8',
-                  'Cache-Control': 'public, max-age=300, stale-while-revalidate=1800',
-                  'X-Cache': 'KV',
-                  ...getCorsHeaders(env),
-                },
-              });
-            }
-          } catch (_) {
-            // Fall through and refresh if cached JSON is malformed
+            await refreshDailyOnly(env);
+          } catch (err) {
+            console.error('Midnight rollover refresh failed:', err);
           }
+        }
+
+        // Prefer published midnight summary (yesterday's full 24h performance); fall back to Day-1 live
+        const publishedRaw = !wantLive ? await env.PP_RECORDS_KV.get(KV_DAILY_PUBLISHED_KEY) : null;
+        const raw = publishedRaw || (await env.PP_RECORDS_KV.get(KV_DAILY_LIVE_KEY));
+        if (raw) {
+          return new Response(raw, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'public, max-age=300, stale-while-revalidate=1800',
+              'X-Cache': publishedRaw ? 'KV-PUBLISHED' : 'KV-LIVE',
+              ...getCorsHeaders(env),
+            },
+          });
         }
       }
 
-      // 2. Fallback: Memory cache
-      if (memoryDailyState.payload && memoryDailyState.expiresAt > Date.now()) {
-        return jsonResponse(memoryDailyState.payload, env, 200, {
+      // Fallback: Memory cache
+      const memPayload = wantLive
+        ? memoryDailyState.live
+        : memoryDailyState.published || memoryDailyState.live;
+      if (memPayload && memoryDailyState.expiresAt > Date.now()) {
+        return jsonResponse(memPayload, env, 200, {
           'Cache-Control': 'public, max-age=300, stale-while-revalidate=1800',
           'X-Cache': 'MEMORY',
         });
       }
 
-      // 3. Cache miss: fetch lightweight rankings (2 subrequests) and initialize/compute daily
+      // Cache miss: fetch lightweight rankings (2 subrequests) and initialize/compute daily
       try {
         const daily = await refreshDailyOnly(env);
         return jsonResponse(daily, env, 200, {

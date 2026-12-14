@@ -361,7 +361,7 @@
       Leaderboard
     }
   })
-  export default class Past extends Vue {
+  class Past extends Vue {
     tab = '2025';
 
     mounted() {
@@ -1115,4 +1115,6 @@
       }],
     };
   }
+
+  export default Past;
 </script>
