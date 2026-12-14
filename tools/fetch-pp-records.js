@@ -200,22 +200,38 @@ async function main() {
   }
 
   allScores.sort((a, b) => b.pp - a.pp);
+  const mytNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const currentYear = mytNow.toISOString().slice(0, 4);
   const topScores = allScores.slice(0, TOP_PLAYS_LIMIT);
+  const yearlyTopScores = allScores
+    .filter((s) => {
+      if (!s.endedAt || typeof s.endedAt !== 'string') return false;
+      const d = new Date(s.endedAt);
+      const yr = isNaN(d.getTime())
+        ? s.endedAt.slice(0, 4)
+        : new Date(d.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 4);
+      return yr === currentYear;
+    })
+    .slice(0, TOP_PLAYS_LIMIT);
 
+  const combinedScores = [...topScores, ...yearlyTopScores];
   const missingComboIds = Array.from(
-    new Set(topScores.filter((s) => s.beatmap.id && !s.beatmap.maxCombo).map((s) => s.beatmap.id))
-  ).slice(0, 50);
+    new Set(combinedScores.filter((s) => s.beatmap.id && !s.beatmap.maxCombo).map((s) => s.beatmap.id))
+  ).slice(0, 100);
 
   if (missingComboIds.length > 0) {
-    const qs = missingComboIds.map((id) => `ids[]=${encodeURIComponent(id)}`).join('&');
-    const bmData = await requestJson('GET', `https://osu.ppy.sh/api/v2/beatmaps?${qs}`, authHeaders);
     const comboById = new Map();
-    for (const bm of bmData.beatmaps || []) {
-      if (bm && bm.id && typeof bm.max_combo === 'number') {
-        comboById.set(bm.id, bm.max_combo);
+    for (let i = 0; i < missingComboIds.length; i += 50) {
+      const chunk = missingComboIds.slice(i, i + 50);
+      const qs = chunk.map((id) => `ids[]=${encodeURIComponent(id)}`).join('&');
+      const bmData = await requestJson('GET', `https://osu.ppy.sh/api/v2/beatmaps?${qs}`, authHeaders);
+      for (const bm of bmData.beatmaps || []) {
+        if (bm && bm.id && typeof bm.max_combo === 'number') {
+          comboById.set(bm.id, bm.max_combo);
+        }
       }
     }
-    for (const score of topScores) {
+    for (const score of combinedScores) {
       const mc = comboById.get(score.beatmap.id);
       if (mc) score.beatmap.maxCombo = mc;
     }
@@ -234,9 +250,14 @@ async function main() {
   const output = {
     apiUrl: existingApiUrl,
     country: COUNTRY,
+    currentYear,
     updatedAt: new Date().toISOString(),
     scannedPlayers: players.length,
     records: topScores.map((score, idx) => ({
+      rank: idx + 1,
+      ...score,
+    })),
+    yearlyRecords: yearlyTopScores.map((score, idx) => ({
       rank: idx + 1,
       ...score,
     })),

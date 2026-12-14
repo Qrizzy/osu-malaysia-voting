@@ -11,6 +11,7 @@ COUNTRY_CODE = "MY"
 PLAYER_SCAN_LIMIT = "40"
 TOP_PLAYS_LIMIT = "50"
 DAILY_SCAN_PAGES = "1"
+YEARLY_SCAN_PAGES = "3"
 # Restrict to "https://osumy.chiyuu.me" once deployed, or keep "*" for local dev + prod
 ALLOWED_ORIGIN = "*"
 ALLOWED_VIEWS_ORIGINS = "https://osumy.chiyuu.me,http://localhost:4200,http://127.0.0.1:4200"

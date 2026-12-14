@@ -1,15 +1,25 @@
 <template>
   <aside class="pp-records-wrapper">
     <div class="pp-records-header d-flex align-center justify-center mb-2">
-      <v-icon small color="#ffb347" class="mr-2">mdi-trophy</v-icon>
-      <h2 class="pp-records-title font-weight-bold text-subtitle-1 mb-0">
-        Highest PP plays
+      <v-icon small color="#ffb347" class="mr-1 flex-shrink-0">mdi-trophy</v-icon>
+      <h2 class="pp-records-title font-weight-bold mb-0">
+        {{ scopeMode === 'year' ? 'Highest PP plays of this year' : 'Highest PP plays of all time' }}
       </h2>
+      <button
+        type="button"
+        class="pp-year-toggle ml-2"
+        :class="{ 'pp-year-toggle--active': scopeMode === 'year' }"
+        :aria-pressed="String(scopeMode === 'year')"
+        :title="scopeMode === 'year' ? 'Switch back to all-time highest PP plays' : `Show highest PP plays of ${currentYear}`"
+        @click="toggleScopeMode"
+      >
+        {{ currentYear }}
+      </button>
     </div>
 
     <div class="pp-records-panel">
       <!-- Compact Toolbar: Filter Toggle + Sort Select -->
-      <div v-if="!loading && records.length > 0" class="pp-toolbar">
+      <div v-if="!loading && activeRecords.length > 0" class="pp-toolbar">
         <div class="d-flex align-center" style="gap: 4px;">
           <button
             type="button"
@@ -74,9 +84,9 @@
 
       <!-- Collapsible Filter Drawer -->
       <v-expand-transition>
-        <div v-if="filtersOpen && !loading && records.length > 0" class="pp-filter-drawer">
-          <!-- Year (Single-select) -->
-          <div v-if="availableYears.length > 0" class="pp-filter-group">
+        <div v-if="filtersOpen && !loading && activeRecords.length > 0" class="pp-filter-drawer">
+          <!-- Year (Single-select, only shown in All-Time mode) -->
+          <div v-if="scopeMode === 'all' && availableYears.length > 0" class="pp-filter-group">
             <span class="pp-filter-label">Year</span>
             <div class="pp-chip-row">
               <button
@@ -137,7 +147,7 @@
 
           <div class="pp-filter-footer">
             <span class="pp-filter-count">
-              {{ filteredAndSortedRecords.length }} / {{ records.length }} plays
+              {{ filteredAndSortedRecords.length }} / {{ activeRecords.length }} plays
             </span>
             <button
               v-if="activeFilterCount > 0"
@@ -271,7 +281,7 @@
       </div>
 
       <!-- Filtered Empty State -->
-      <div v-else-if="records.length > 0" class="pp-empty-state pa-4 text-center">
+      <div v-else-if="activeRecords.length > 0" class="pp-empty-state pa-4 text-center">
         <v-icon size="28" color="#ffb347" class="mb-2">mdi-filter-off-outline</v-icon>
         <div class="subtitle-2 white--text font-weight-bold mb-1">
           No plays match your filters
@@ -285,13 +295,21 @@
       <div v-else class="pp-empty-state pa-5 text-center">
         <v-icon size="32" color="#ffb347" class="mb-2">mdi-chart-line</v-icon>
         <div class="subtitle-2 white--text font-weight-bold mb-1">
-          {{ error ? 'Unable to load PP records' : 'PP Tracker Ready' }}
+          {{
+            error
+              ? 'Unable to load PP records'
+              : scopeMode === 'year' && records.length > 0
+                ? `No ${currentYear} PP plays yet`
+                : 'PP Tracker Ready'
+          }}
         </div>
         <div class="caption grey--text text--lighten-1">
           {{
             error
               ? 'Could not reach the osu! Malaysia PP tracker feed right now.'
-              : 'Connect your Cloudflare Worker endpoint to display live Malaysian PP records.'
+              : scopeMode === 'year' && records.length > 0
+                ? `No top Malaysian PP plays recorded for ${currentYear} yet.`
+                : 'Connect your Cloudflare Worker endpoint to display live Malaysian PP records.'
           }}
         </div>
       </div>
@@ -454,9 +472,119 @@ const PREVIEW_RECORDS: PpRecordEntry[] = [
   },
 ];
 
+const PREVIEW_YEARLY_RECORDS: PpRecordEntry[] = [
+  {
+    rank: 1,
+    scoreId: 101,
+    scoreUrl: 'https://osu.ppy.sh/rankings/osu/performance?country=MY',
+    player: {
+      id: 15271985,
+      username: 'PreviewPlayer',
+      avatarUrl: 'https://a.ppy.sh/15271985',
+    },
+    beatmap: {
+      id: 764082,
+      setId: 346104,
+      title: 'AugoEidEs',
+      artist: 'DystopiaGround',
+      difficulty: 'oyasumi',
+      coverUrl: 'https://assets.ppy.sh/beatmaps/346104/covers/card@2x.jpg',
+      url: 'https://osu.ppy.sh/beatmapsets/346104#osu/764082',
+      maxCombo: 1941,
+    },
+    combo: 1941,
+    accuracy: 99.18,
+    pp: 1284,
+    grade: 'SH',
+    mods: ['HD', 'DT'],
+    endedAt: '2026-08-14T12:00:00Z',
+  },
+  {
+    rank: 2,
+    scoreId: 102,
+    scoreUrl: 'https://osu.ppy.sh/rankings/osu/performance?country=MY',
+    player: {
+      id: 8226107,
+      username: 'Chiyuu',
+      avatarUrl: 'https://a.ppy.sh/8226107',
+    },
+    beatmap: {
+      id: 2449759,
+      setId: 1174491,
+      title: 'Xevel',
+      artist: 'Tatsh',
+      difficulty: 'CAN YOU HEAR MY SOUL AND DARKNESS',
+      coverUrl: 'https://assets.ppy.sh/beatmaps/1174491/covers/card@2x.jpg',
+      url: 'https://osu.ppy.sh/beatmapsets/1174491#osu/2449759',
+      maxCombo: 1852,
+    },
+    combo: 1812,
+    accuracy: 98.95,
+    pp: 1086,
+    grade: 'S',
+    mods: ['HD', 'DT'],
+    endedAt: '2026-05-21T14:20:00Z',
+  },
+  {
+    rank: 3,
+    scoreId: 103,
+    scoreUrl: 'https://osu.ppy.sh/rankings/osu/performance?country=MY',
+    player: {
+      id: 4504101,
+      username: 'SampleGainer',
+      avatarUrl: 'https://a.ppy.sh/4504101',
+    },
+    beatmap: {
+      id: 5109853,
+      setId: 2364885,
+      title: 'Humiliation Supreme',
+      artist: 'Manticora',
+      difficulty: 'Extra',
+      coverUrl: 'https://assets.ppy.sh/beatmaps/2364885/covers/card@2x.jpg',
+      url: 'https://osu.ppy.sh/beatmapsets/2364885#osu/5109853',
+      maxCombo: 2310,
+    },
+    combo: 2180,
+    accuracy: 98.72,
+    pp: 974,
+    grade: 'A',
+    mods: ['DT'],
+    endedAt: '2026-10-03T09:40:00Z',
+  },
+  {
+    rank: 4,
+    scoreId: 104,
+    scoreUrl: 'https://osu.ppy.sh/rankings/osu/performance?country=MY',
+    player: {
+      id: 3633477,
+      username: 'MYTopPlayer',
+      avatarUrl: 'https://a.ppy.sh/3633477',
+    },
+    beatmap: {
+      id: 764082,
+      setId: 346104,
+      title: 'AugoEidEs',
+      artist: 'DystopiaGround',
+      difficulty: 'oyasumi',
+      coverUrl: 'https://assets.ppy.sh/beatmaps/346104/covers/card@2x.jpg',
+      url: 'https://osu.ppy.sh/beatmapsets/346104#osu/764082',
+      maxCombo: 1941,
+    },
+    combo: 1902,
+    accuracy: 99.41,
+    pp: 912,
+    grade: 'SH',
+    mods: ['HD', 'HR'],
+    endedAt: '2026-11-18T17:05:00Z',
+  },
+];
+
 @Component
 class PpRecordsSidebar extends Vue {
   records: PpRecordEntry[] = [];
+  yearlyRecords: PpRecordEntry[] = [];
+  currentYear = String(new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear());
+  scopeMode: 'all' | 'year' = 'all';
   loading = true;
   error = false;
 
@@ -483,6 +611,22 @@ class PpRecordsSidebar extends Vue {
     return found ? found.label : 'PP ↓';
   }
 
+  get activeRecords(): PpRecordEntry[] {
+    if (this.scopeMode !== 'year') {
+      return this.records;
+    }
+    if (this.yearlyRecords.length > 0) {
+      return this.yearlyRecords;
+    }
+    // Graceful fallback if live Worker hasn't been redeployed with yearlyRecords yet
+    return this.records
+      .filter((r) => this.playYear(r.endedAt) === this.currentYear)
+      .map((r, idx) => ({
+        ...r,
+        rank: idx + 1,
+      }));
+  }
+
   get availableYears(): string[] {
     const years = new Set<string>();
     for (const r of this.records) {
@@ -494,7 +638,7 @@ class PpRecordsSidebar extends Vue {
 
   get availablePlayers(): Array<{ username: string; count: number }> {
     const counts = new Map<string, number>();
-    for (const r of this.records) {
+    for (const r of this.activeRecords) {
       const name = r.player && r.player.username ? r.player.username : '';
       if (!name) continue;
       counts.set(name, (counts.get(name) || 0) + 1);
@@ -507,7 +651,7 @@ class PpRecordsSidebar extends Vue {
   get availableMods(): string[] {
     const mods = new Set<string>();
     let hasNoMod = false;
-    for (const r of this.records) {
+    for (const r of this.activeRecords) {
       if (!r.mods || r.mods.length === 0) {
         hasNoMod = true;
       } else {
@@ -523,15 +667,15 @@ class PpRecordsSidebar extends Vue {
 
   get activeFilterCount(): number {
     let count = 0;
-    if (this.selectedYear) count++;
+    if (this.scopeMode === 'all' && this.selectedYear) count++;
     if (this.selectedPlayer) count++;
     if (this.selectedMods.length > 0) count += this.selectedMods.length;
     return count;
   }
 
   get filteredAndSortedRecords(): PpRecordEntry[] {
-    const filtered = this.records.filter((r) => {
-      if (this.selectedYear && this.playYear(r.endedAt) !== this.selectedYear) {
+    const filtered = this.activeRecords.filter((r) => {
+      if (this.scopeMode === 'all' && this.selectedYear && this.playYear(r.endedAt) !== this.selectedYear) {
         return false;
       }
 
@@ -579,6 +723,8 @@ class PpRecordsSidebar extends Vue {
 
     if (this.$route && this.$route.query && this.$route.query.previewPp !== undefined) {
       this.records = PREVIEW_RECORDS;
+      this.yearlyRecords = PREVIEW_YEARLY_RECORDS;
+      this.currentYear = '2026';
       this.loading = false;
       return;
     }
@@ -592,9 +738,46 @@ class PpRecordsSidebar extends Vue {
     }
   }
 
+  toggleScopeMode() {
+    this.scopeMode = this.scopeMode === 'year' ? 'all' : 'year';
+    this.selectedYear = '';
+    if (
+      this.selectedPlayer &&
+      !this.availablePlayers.some((p) => p.username === this.selectedPlayer)
+    ) {
+      this.selectedPlayer = '';
+    }
+  }
+
+  private applyPayload(data: any) {
+    this.records = Array.isArray(data && data.records) ? data.records : [];
+    this.yearlyRecords = Array.isArray(data && data.yearlyRecords) ? data.yearlyRecords : [];
+    if (data && typeof data.currentYear === 'string' && /^\d{4}$/.test(data.currentYear)) {
+      this.currentYear = data.currentYear;
+    }
+  }
+
   selectSort(value: 'pp-desc' | 'pp-asc' | 'acc-desc' | 'combo-desc' | 'newest' | 'oldest') {
     this.sortBy = value;
     this.sortMenuOpen = false;
+  }
+
+  private async fetchLiveRecords(apiUrl: string): Promise<any | null> {
+    let res = await axios.get(apiUrl, { timeout: 10000 });
+    let data = res.data || {};
+    // Bypass stale browser HTTP cache if an old pre-v2 response without yearlyRecords was cached
+    if (Array.isArray(data.records) && data.records.length > 0 && !Array.isArray(data.yearlyRecords)) {
+      try {
+        const sep = apiUrl.includes('?') ? '&' : '?';
+        const freshRes = await axios.get(`${apiUrl}${sep}v=2`, { timeout: 10000 });
+        if (freshRes.data && Array.isArray(freshRes.data.records) && freshRes.data.records.length > 0) {
+          data = freshRes.data;
+        }
+      } catch (_) {
+        // Keep initial response
+      }
+    }
+    return data;
   }
 
   async loadRecords() {
@@ -606,10 +789,10 @@ class PpRecordsSidebar extends Vue {
 
     if (envApiUrl) {
       try {
-        const res = await axios.get(envApiUrl, { timeout: 10000 });
-        const list = res.data && Array.isArray(res.data.records) ? res.data.records : [];
+        const envData = await this.fetchLiveRecords(envApiUrl);
+        const list = envData && Array.isArray(envData.records) ? envData.records : [];
         if (list.length > 0) {
-          this.records = list;
+          this.applyPayload(envData);
           this.loading = false;
           return;
         }
@@ -625,10 +808,10 @@ class PpRecordsSidebar extends Vue {
 
       if (runtimeApiUrl && runtimeApiUrl !== envApiUrl) {
         try {
-          const liveRes = await axios.get(runtimeApiUrl, { timeout: 10000 });
-          const liveList = liveRes.data && Array.isArray(liveRes.data.records) ? liveRes.data.records : [];
+          const liveData = await this.fetchLiveRecords(runtimeApiUrl);
+          const liveList = liveData && Array.isArray(liveData.records) ? liveData.records : [];
           if (liveList.length > 0) {
-            this.records = liveList;
+            this.applyPayload(liveData);
             this.loading = false;
             return;
           }
@@ -637,7 +820,7 @@ class PpRecordsSidebar extends Vue {
         }
       }
 
-      this.records = Array.isArray(data.records) ? data.records : [];
+      this.applyPayload(data);
       this.loading = false;
       return;
     } catch (_) {
@@ -776,9 +959,54 @@ export default PpRecordsSidebar;
 }
 
 .pp-records-title {
+  font-size: 0.9rem;
+  line-height: 1.3;
   color: #ffcc80;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.25px;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+}
+
+.pp-year-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #9e9eb0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  padding: 2px 7px;
+  line-height: 1.3;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.pp-year-toggle:hover {
+  color: #ffcc80;
+  border-color: #ffb347;
+  background: rgba(28, 22, 12, 0.88);
+}
+
+.pp-year-toggle:active {
+  transform: translateY(1px);
+}
+
+.pp-year-toggle--active {
+  background: #ffb347;
+  border-color: #ffb347;
+  color: #1a1a1a;
+  box-shadow: 0 0 10px rgba(255, 179, 71, 0.42);
+}
+
+.pp-year-toggle--active:hover {
+  background: #ff9f1c;
+  border-color: #ff9f1c;
+  color: #1a1a1a;
 }
 
 .pp-records-panel {
