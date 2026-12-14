@@ -109,6 +109,8 @@
 }
 
 .home-hero-left {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-start;
   align-items: center;
@@ -121,10 +123,12 @@
 .home-hero-main {
   min-width: 0;
   position: relative;
-  z-index: 10;
+  z-index: 3;
 }
 
 .home-hero-right {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;

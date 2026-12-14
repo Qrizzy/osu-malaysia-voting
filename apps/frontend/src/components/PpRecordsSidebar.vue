@@ -1,24 +1,27 @@
 <template>
   <aside class="pp-records-wrapper">
-    <div class="pp-records-header d-flex align-center justify-center mb-2">
-      <v-icon small color="#ffb347" class="mr-1 flex-shrink-0">mdi-trophy</v-icon>
-      <h2 class="pp-records-title font-weight-bold mb-0">
-        {{ scopeMode === 'year' ? 'Highest PP plays of this year' : 'Highest PP plays of all time' }}
-      </h2>
-      <button
-        type="button"
-        class="pp-year-toggle ml-2"
-        :class="{ 'pp-year-toggle--active': scopeMode === 'year' }"
-        :aria-pressed="String(scopeMode === 'year')"
-        :title="scopeMode === 'year' ? 'Switch back to all-time highest PP plays' : `Show highest PP plays of ${currentYear}`"
-        @click="toggleScopeMode"
-      >
-        {{ currentYear }}
-      </button>
-    </div>
-
     <div class="pp-records-panel">
-      <!-- Compact Toolbar: Filter Toggle + Sort Select -->
+      <!-- Integrated Material Card Header -->
+      <div class="pp-records-header">
+        <div class="pp-header-left">
+          <v-icon small color="#ffb347" class="mr-2 flex-shrink-0">mdi-trophy</v-icon>
+          <h2 class="pp-records-title mb-0">
+            {{ scopeMode === 'year' ? 'Highest PP plays of this year' : 'Highest PP plays of all time' }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="pp-year-toggle"
+          :class="{ 'pp-year-toggle--active': scopeMode === 'year' }"
+          :aria-pressed="String(scopeMode === 'year')"
+          :title="scopeMode === 'year' ? 'Switch back to all-time highest PP plays' : `Show highest PP plays of ${currentYear}`"
+          @click="toggleScopeMode"
+        >
+          {{ currentYear }}
+        </button>
+      </div>
+
+      <!-- Flat Material Toolbar: Filter + Dynamic Sort Dropdown -->
       <div v-if="!loading && activeRecords.length > 0" class="pp-toolbar">
         <div class="d-flex align-center" style="gap: 4px;">
           <button
@@ -27,7 +30,7 @@
             :class="{ 'pp-tool-btn--active': filtersOpen || activeFilterCount > 0 }"
             @click="filtersOpen = !filtersOpen"
           >
-            <v-icon x-small :color="filtersOpen || activeFilterCount > 0 ? '#1a1a1a' : '#ffb347'" class="mr-1">
+            <v-icon x-small :color="filtersOpen || activeFilterCount > 0 ? '#ffb347' : 'rgba(255,255,255,0.64)'" class="mr-1">
               mdi-filter-variant
             </v-icon>
             <span>Filter</span>
@@ -43,12 +46,12 @@
             title="Clear all filters"
             @click="resetFilters"
           >
-            <v-icon x-small color="#ffcc80">mdi-close</v-icon>
+            <v-icon x-small color="rgba(255,255,255,0.68)">mdi-close</v-icon>
           </button>
         </div>
 
         <div class="pp-sort-wrap">
-          <v-icon x-small color="#ffb347" class="mr-1">mdi-sort</v-icon>
+          <v-icon x-small color="rgba(255,255,255,0.5)" class="mr-1">mdi-sort</v-icon>
           <div class="pp-sort-dropdown">
             <button
               type="button"
@@ -59,7 +62,7 @@
               :aria-expanded="String(sortMenuOpen)"
             >
               <span>{{ currentSortLabel }}</span>
-              <v-icon x-small :color="sortMenuOpen ? '#1a1a1a' : '#ffcc80'" class="ml-1">
+              <v-icon x-small :color="sortMenuOpen ? '#ffb347' : 'rgba(255,255,255,0.64)'" class="ml-1">
                 {{ sortMenuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
               </v-icon>
             </button>
@@ -190,7 +193,6 @@
           target="_blank"
           rel="noopener noreferrer"
           class="pp-record-card text-decoration-none"
-          :title="`${record.player.username} — ${record.beatmap.artist} - ${record.beatmap.title} [${record.beatmap.difficulty}] (${formatPp(record.pp)}pp${formatFullDate(record.endedAt) ? ' · ' + formatFullDate(record.endedAt) : ''})`"
         >
           <!-- Blurred & Dimmed Beatmap Cover Background -->
           <div
@@ -204,7 +206,10 @@
           <div class="pp-card-content">
             <!-- Left Column: Player Name + Square Avatar -->
             <div class="pp-player-col">
-              <span class="pp-player-name" :title="record.player.username">
+              <span
+                :class="['pp-player-name', { 'pp-player-name--wrap': isMultiWord(record.player.username) }]"
+                :title="record.player.username"
+              >
                 {{ record.player.username }}
               </span>
               <div class="pp-avatar-box">
@@ -264,13 +269,31 @@
                 <span class="pp-stat-acc">
                   {{ formatAccuracy(record.accuracy) }}
                 </span>
-                <span
+                <v-tooltip
                   v-if="playYear(record.endedAt)"
-                  class="pp-stat-year"
-                  :title="formatFullDate(record.endedAt)"
+                  top
+                  color="#272727"
+                  open-delay="60"
+                  transition="fade-transition"
+                  content-class="pp-date-tooltip"
                 >
-                  {{ playYear(record.endedAt) }}
-                </span>
+                  <template v-slot:activator="{ on, attrs }">
+                    <span
+                      :class="['pp-stat-year-chip', { 'pp-stat-year-chip--current': isCurrentYear(record.endedAt) }]"
+                      v-bind="attrs"
+                      v-on="on"
+                    >
+                      <v-icon size="11" class="pp-year-icon">mdi-calendar-blank-outline</v-icon>
+                      <span>{{ playYear(record.endedAt) }}</span>
+                    </span>
+                  </template>
+                  <div class="pp-date-tip">
+                    <div class="pp-date-tip-main">{{ formatFullDateTime(record.endedAt) }}</div>
+                    <div v-if="formatRelativeDate(record.endedAt)" class="pp-date-tip-sub">
+                      Set {{ formatRelativeDate(record.endedAt) }}
+                    </div>
+                  </div>
+                </v-tooltip>
                 <span class="pp-stat-pp">
                   {{ formatPp(record.pp) }}pp
                 </span>
@@ -860,6 +883,14 @@ class PpRecordsSidebar extends Vue {
     this.selectedMods = [];
   }
 
+  isMultiWord(name: string): boolean {
+    return /\s/.test((name || '').trim());
+  }
+
+  isCurrentYear(endedAt?: string | null): boolean {
+    return Boolean(endedAt) && this.playYear(endedAt) === this.currentYear;
+  }
+
   playYear(endedAt?: string | null): string {
     if (!endedAt || typeof endedAt !== 'string') return '';
     const match = endedAt.match(/^(\d{4})/);
@@ -882,8 +913,47 @@ class PpRecordsSidebar extends Vue {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
-      timeZone: 'UTC',
+      timeZone: 'Asia/Kuala_Lumpur',
     });
+  }
+
+  formatFullDateTime(endedAt?: string | null): string {
+    if (!endedAt) return '';
+    const d = new Date(endedAt);
+    if (isNaN(d.getTime())) return '';
+    try {
+      const formatted = d.toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Kuala_Lumpur',
+      });
+      return `${formatted} MYT`;
+    } catch (_) {
+      return this.formatFullDate(endedAt);
+    }
+  }
+
+  formatRelativeDate(endedAt?: string | null): string {
+    if (!endedAt) return '';
+    const ms = Date.parse(endedAt);
+    if (isNaN(ms)) return '';
+    const diffSec = Math.floor((Date.now() - ms) / 1000);
+    if (diffSec < 60) return 'just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay === 1) return 'yesterday';
+    if (diffDay < 30) return `${diffDay} days ago`;
+    const diffMo = Math.floor(diffDay / 30);
+    if (diffMo < 12) return diffMo === 1 ? '1 month ago' : `${diffMo} months ago`;
+    const diffYr = Math.floor(diffDay / 365);
+    return diffYr === 1 ? '1 year ago' : `${diffYr} years ago`;
   }
 
   formatGrade(grade: string): string {
@@ -953,54 +1023,79 @@ export default PpRecordsSidebar;
   flex-direction: column;
 }
 
+.pp-records-panel {
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
 .pp-records-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  height: 38px;
+  background: #272727;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px 4px 0 0;
   flex-shrink: 0;
   user-select: none;
 }
 
+.pp-header-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .pp-records-title {
-  font-size: 0.9rem;
+  font-size: 0.86rem;
+  font-weight: 500;
   line-height: 1.3;
-  color: #ffcc80;
-  letter-spacing: 0.25px;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+  letter-spacing: 0.1px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pp-year-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #9e9eb0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 5px;
-  padding: 2px 7px;
-  line-height: 1.3;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  padding: 2px 8px;
+  line-height: 1.35;
   cursor: pointer;
   outline: none;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.45);
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .pp-year-toggle:hover {
   color: #ffcc80;
   border-color: #ffb347;
-  background: rgba(28, 22, 12, 0.88);
-}
-
-.pp-year-toggle:active {
-  transform: translateY(1px);
+  background: rgba(255, 179, 71, 0.1);
 }
 
 .pp-year-toggle--active {
   background: #ffb347;
   border-color: #ffb347;
   color: #1a1a1a;
-  box-shadow: 0 0 10px rgba(255, 179, 71, 0.42);
+  font-weight: 700;
 }
 
 .pp-year-toggle--active:hover {
@@ -1009,58 +1104,46 @@ export default PpRecordsSidebar;
   color: #1a1a1a;
 }
 
-.pp-records-panel {
-  background: rgba(16, 16, 22, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 179, 71, 0.38);
-  border-radius: 12px;
-  padding: 8px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  max-height: 100%;
-}
-
-/* TOOLBAR & FILTER DRAWER */
+/* FLAT MATERIAL TOOLBAR & FILTER DRAWER */
 .pp-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 6px;
+  height: 32px;
+  padding: 0 8px;
+  background: #222222;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
 
 .pp-tool-btn {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 179, 71, 0.3);
-  color: #e4e4ec;
-  font-size: 0.7rem;
-  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 0.72rem;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
-  transition: all 0.16s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .pp-tool-btn:hover {
-  border-color: #ffb347;
-  background: rgba(255, 179, 71, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
 }
 
 .pp-tool-btn--active {
-  background: #ffb347;
-  border-color: #ffb347;
-  color: #1a1a1a;
+  color: #ffb347;
+  background: rgba(255, 179, 71, 0.1);
 }
 
 .pp-tool-btn--active:hover {
-  background: #ff9f1c;
+  background: rgba(255, 179, 71, 0.16);
+  color: #ffcc80;
 }
 
 .pp-filter-badge {
@@ -1071,9 +1154,10 @@ export default PpRecordsSidebar;
   height: 15px;
   padding: 0 4px;
   border-radius: 999px;
-  background: rgba(26, 26, 26, 0.22);
+  background: #ffb347;
+  color: #1a1a1a;
   font-size: 0.62rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -1083,15 +1167,15 @@ export default PpRecordsSidebar;
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
-  background: rgba(255, 179, 71, 0.14);
-  border: 1px solid rgba(255, 179, 71, 0.35);
+  border-radius: 50%;
+  background: transparent;
+  border: none;
   cursor: pointer;
   outline: none;
 }
 
 .pp-clear-icon-btn:hover {
-  background: rgba(255, 179, 71, 0.28);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .pp-sort-wrap {
@@ -1105,60 +1189,59 @@ export default PpRecordsSidebar;
 }
 
 .pp-sort-trigger {
-  padding: 3px 7px 3px 9px;
+  padding: 3px 6px 3px 8px;
   white-space: nowrap;
 }
 
 .pp-sort-menu {
   position: absolute;
-  top: calc(100% + 5px);
+  top: calc(100% + 4px);
   right: 0;
-  min-width: 102px;
-  background: rgba(15, 16, 24, 0.98);
-  border: 1px solid rgba(255, 179, 71, 0.42);
-  border-radius: 8px;
-  padding: 4px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
-  z-index: 35;
+  min-width: 108px;
+  background: #272727;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  padding: 4px 0;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .pp-sort-option {
   width: 100%;
   text-align: left;
-  padding: 4px 8px;
-  border-radius: 5px;
+  padding: 5px 12px;
   border: none;
   background: transparent;
-  color: #d6d6e0;
-  font-size: 0.7rem;
-  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.74rem;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   outline: none;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .pp-sort-option:hover {
-  background: rgba(255, 179, 71, 0.14);
+  background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
 }
 
 .pp-sort-option--active {
-  background: #ffb347;
-  color: #1a1a1a;
+  background: rgba(255, 179, 71, 0.14);
+  color: #ffb347;
+  font-weight: 500;
 }
 
 .pp-sort-option--active:hover {
-  background: #ff9f1c;
-  color: #1a1a1a;
+  background: rgba(255, 179, 71, 0.22);
+  color: #ffcc80;
 }
 
 .pp-menu-fade-enter-active,
 .pp-menu-fade-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
+  transition: opacity 0.12s ease, transform 0.12s ease;
 }
 
 .pp-menu-fade-enter,
@@ -1168,16 +1251,16 @@ export default PpRecordsSidebar;
 }
 
 .pp-select {
-  background: #181924;
-  color: #f3f4f6;
-  border: 1px solid rgba(255, 179, 71, 0.3);
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 0.7rem;
-  font-weight: 700;
+  background: #252525;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 400;
   outline: none;
   cursor: pointer;
-  transition: border-color 0.16s ease;
+  transition: border-color 0.15s ease;
 }
 
 .pp-select:focus,
@@ -1186,39 +1269,36 @@ export default PpRecordsSidebar;
 }
 
 .pp-select option {
-  background: #181924;
-  color: #f3f4f6;
+  background: #252525;
+  color: #ffffff;
 }
 
 .pp-select--full {
   width: 100%;
-  padding: 4px 7px;
 }
 
 .pp-filter-drawer {
-  background: rgba(12, 12, 18, 0.85);
-  border: 1px solid rgba(255, 179, 71, 0.24);
-  border-radius: 8px;
-  padding: 7px 8px;
-  margin-bottom: 6px;
+  background: #191919;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .pp-filter-group {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .pp-filter-label {
-  font-size: 0.6rem;
-  font-weight: 800;
+  font-size: 0.64rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #9e9eb0;
+  color: rgba(255, 255, 255, 0.48);
 }
 
 .pp-chip-row {
@@ -1228,20 +1308,20 @@ export default PpRecordsSidebar;
 }
 
 .pp-filter-chip {
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #d6d6e0;
-  font-size: 0.66rem;
-  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #272727;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.68rem;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .pp-filter-chip:hover {
-  border-color: rgba(255, 179, 71, 0.6);
+  border-color: rgba(255, 255, 255, 0.28);
   color: #ffffff;
 }
 
@@ -1249,18 +1329,19 @@ export default PpRecordsSidebar;
   background: #ffb347;
   border-color: #ffb347;
   color: #1a1a1a;
+  font-weight: 700;
 }
 
 .pp-mod-filter-chip {
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-size: 0.65rem;
+  font-weight: 700;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: 3px;
   border: 1px solid transparent;
   cursor: pointer;
   outline: none;
-  opacity: 0.58;
-  transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  opacity: 0.55;
+  transition: opacity 0.14s ease, box-shadow 0.14s ease;
 }
 
 .pp-mod-filter-chip:hover {
@@ -1269,29 +1350,29 @@ export default PpRecordsSidebar;
 
 .pp-mod-filter-chip--active {
   opacity: 1;
-  box-shadow: 0 0 0 1.5px #ffb347;
+  box-shadow: 0 0 0 1px #ffb347;
 }
 
 .pp-filter-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 4px;
+  padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .pp-filter-count {
-  font-size: 0.66rem;
-  color: #9e9eb0;
-  font-weight: 600;
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.52);
+  font-weight: 400;
 }
 
 .pp-reset-link {
   background: transparent;
   border: none;
-  color: #ffcc80;
-  font-size: 0.66rem;
-  font-weight: 700;
+  color: #ffb347;
+  font-size: 0.7rem;
+  font-weight: 500;
   cursor: pointer;
   padding: 0;
   outline: none;
@@ -1304,49 +1385,49 @@ export default PpRecordsSidebar;
 .pp-records-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   flex: 1 1 auto;
   min-height: 0;
   max-height: 368px;
   overflow-y: auto;
-  padding-right: 4px;
+  border-radius: 0 0 4px 4px;
 }
 
 .pp-records-list::-webkit-scrollbar {
-  width: 5px;
+  width: 6px;
 }
 
 .pp-records-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
+  background: #1a1a1a;
 }
 
 .pp-records-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 179, 71, 0.45);
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
 }
 
 .pp-records-list::-webkit-scrollbar-thumb:hover {
-  background: #ffb347;
+  background: rgba(255, 179, 71, 0.7);
 }
 
-/* SCORE CARD */
+/* FLAT BEATMAP LIST ROW (NO NESTED FLOATING CARDS) */
 .pp-record-card {
   position: relative;
   display: block;
-  border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(255, 179, 71, 0.28);
-  background-color: #181820;
-  padding: 6px 8px;
+  background-color: #181818;
+  padding: 7px 11px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 2px solid transparent;
   flex-shrink: 0;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-left-color 0.15s ease;
+}
+
+.pp-record-card:last-child {
+  border-bottom: none;
 }
 
 .pp-record-card:hover {
-  transform: translateY(-1px);
-  border-color: #ffb347;
-  box-shadow: 0 4px 16px rgba(255, 179, 71, 0.28);
+  border-left-color: #ffb347;
 }
 
 .pp-card-bg {
@@ -1354,15 +1435,14 @@ export default PpRecordsSidebar;
   inset: -6px;
   background-size: cover;
   background-position: center;
-  filter: blur(2.5px) brightness(0.75) saturate(1.1);
-  transform: scale(1.06);
+  filter: blur(2.5px) brightness(0.72) saturate(1.08);
+  transform: scale(1.05);
   z-index: 0;
-  transition: filter 0.25s ease, transform 0.25s ease;
+  transition: filter 0.2s ease;
 }
 
 .pp-record-card:hover .pp-card-bg {
-  filter: blur(1.5px) brightness(0.86) saturate(1.15);
-  transform: scale(1.09);
+  filter: blur(1.8px) brightness(0.84) saturate(1.12);
 }
 
 .pp-card-overlay {
@@ -1370,9 +1450,9 @@ export default PpRecordsSidebar;
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(12, 12, 18, 0.54) 0%,
-    rgba(12, 12, 18, 0.34) 55%,
-    rgba(12, 12, 18, 0.46) 100%
+    rgba(16, 16, 16, 0.62) 0%,
+    rgba(16, 16, 16, 0.4) 55%,
+    rgba(16, 16, 16, 0.56) 100%
   );
   z-index: 1;
 }
@@ -1383,10 +1463,10 @@ export default PpRecordsSidebar;
   display: flex;
   align-items: stretch;
   gap: 10px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.75);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
 }
 
-/* LEFT COLUMN: PLAYER NAME + AVATAR */
+/* LEFT COLUMN: PLAYER NAME + AVATAR (unchanged alignment for PP records) */
 .pp-player-col {
   width: 60px;
   flex-shrink: 0;
@@ -1398,8 +1478,8 @@ export default PpRecordsSidebar;
 
 .pp-player-name {
   width: 100%;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 500;
   color: #ffffff;
   text-align: center;
   white-space: nowrap;
@@ -1409,14 +1489,23 @@ export default PpRecordsSidebar;
   margin-bottom: 4px;
 }
 
+.pp-player-name--wrap {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  line-height: 1.12;
+}
+
 .pp-avatar-box {
   position: relative;
   width: 44px;
   height: 44px;
-  border-radius: 6px;
+  border-radius: 4px;
   overflow: hidden;
-  border: 1.5px solid rgba(255, 179, 71, 0.55);
-  background: #121218;
+  background: #121212;
   flex-shrink: 0;
 }
 
@@ -1432,20 +1521,19 @@ export default PpRecordsSidebar;
   top: 2px;
   left: 2px;
   font-size: 0.58rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   padding: 2px 4px;
-  border-radius: 4px;
-  background: rgba(14, 14, 20, 0.85);
-  color: #ffcc80;
-  border: 1px solid rgba(255, 179, 71, 0.45);
+  border-radius: 2px;
+  background: rgba(18, 18, 18, 0.86);
+  color: #e0e0e0;
   text-shadow: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .pp-rank-tag--top {
   background: #ffb347;
   color: #1a1a1a;
-  border-color: #fed673;
 }
 
 /* RIGHT COLUMN: MAP META + GRADE/MODS + BOTTOM STATS */
@@ -1471,9 +1559,9 @@ export default PpRecordsSidebar;
 
 .pp-map-title {
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 500;
   color: #ffffff;
-  line-height: 1.2;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1481,7 +1569,8 @@ export default PpRecordsSidebar;
 
 .pp-map-artist {
   font-size: 0.68rem;
-  color: #d6d6e0;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.78);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -1490,8 +1579,8 @@ export default PpRecordsSidebar;
 
 .pp-map-diff {
   font-size: 0.66rem;
-  font-weight: 600;
-  color: #ffd89b;
+  font-weight: 400;
+  color: #ffcc80;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -1503,162 +1592,165 @@ export default PpRecordsSidebar;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
 }
 
 .pp-grade-badge {
-  font-size: 0.72rem;
-  font-weight: 900;
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-  line-height: 1.2;
-  text-shadow: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 0 2px;
 }
 
 .pp-grade-badge.grade-silver {
-  background: rgba(30, 36, 46, 0.88);
   color: #e2e8f0;
-  border-color: rgba(226, 232, 240, 0.6);
 }
 
 .pp-grade-badge.grade-gold {
-  background: rgba(42, 34, 14, 0.88);
   color: #facc15;
-  border-color: rgba(250, 204, 21, 0.6);
 }
 
 .pp-grade-badge.grade-green {
-  background: rgba(18, 38, 26, 0.88);
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.55);
+  color: #66bb6a;
 }
 
 .pp-grade-badge.grade-blue {
-  background: rgba(18, 32, 52, 0.88);
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.55);
+  color: #64b5f6;
 }
 
 .pp-grade-badge.grade-purple {
-  background: rgba(38, 20, 52, 0.88);
-  color: #c084fc;
-  border-color: rgba(192, 132, 252, 0.55);
+  color: #ba68c8;
 }
 
 .pp-grade-badge.grade-red {
-  background: rgba(52, 18, 22, 0.88);
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.55);
+  color: #ef5350;
 }
 
 .pp-mods-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 3px;
+  gap: 2px;
   max-width: 84px;
 }
 
 .pp-mod-badge {
   font-size: 0.6rem;
-  font-weight: 800;
+  font-weight: 700;
   padding: 1px 4px;
-  border-radius: 3px;
-  border: 1px solid transparent;
+  border-radius: 2px;
   line-height: 1.2;
   text-shadow: none;
 }
 
 .mod-hd {
-  background: rgba(42, 34, 12, 0.88);
-  color: #facc15;
-  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(34, 28, 12, 0.85);
+  color: #fdd835;
 }
 
 .mod-dt {
-  background: rgba(36, 20, 48, 0.88);
-  color: #c084fc;
-  border-color: rgba(192, 132, 252, 0.45);
+  background: rgba(34, 20, 44, 0.85);
+  color: #ce93d8;
 }
 
 .mod-hr {
-  background: rgba(48, 18, 22, 0.88);
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(44, 18, 20, 0.85);
+  color: #ef9a9a;
 }
 
 .mod-ez {
-  background: rgba(18, 42, 28, 0.88);
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(18, 38, 24, 0.85);
+  color: #81c784;
 }
 
 .mod-default {
-  background: rgba(24, 24, 34, 0.88);
-  color: #e5e7eb;
-  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(28, 28, 28, 0.85);
+  color: #e0e0e0;
 }
 
 /* BOTTOM STATS ROW */
 .pp-stats-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 6px;
+  margin-top: 5px;
   padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-variant-numeric: tabular-nums;
 }
 
 .pp-stat-combo {
-  font-size: 0.66rem;
-  font-weight: 600;
-  color: #e2e2ea;
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.84);
   white-space: nowrap;
 }
 
 .pp-stat-acc {
-  font-size: 0.66rem;
-  font-weight: 700;
+  font-size: 0.68rem;
+  font-weight: 500;
   color: #ffffff;
   white-space: nowrap;
 }
 
-.pp-stat-year {
+.pp-stat-year-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 0.64rem;
-  font-weight: 700;
-  color: #c8cad6;
-  background: rgba(14, 14, 20, 0.65);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(24, 24, 24, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 4px;
-  padding: 0 4px;
-  line-height: 1.35;
-  white-space: nowrap;
-  text-shadow: none;
-}
-
-.pp-stat-pp {
-  font-size: 0.7rem;
-  font-weight: 900;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(28, 22, 12, 0.9);
-  border: 1px solid rgba(255, 179, 71, 0.65);
-  color: #ffcc80;
+  border-radius: 3px;
+  padding: 1px 5px;
   line-height: 1.25;
   white-space: nowrap;
   text-shadow: none;
+  cursor: help;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pp-year-icon {
+  color: rgba(255, 255, 255, 0.62) !important;
+  transition: color 0.15s ease;
+}
+
+.pp-stat-year-chip:hover {
+  border-color: rgba(255, 179, 71, 0.7);
+  color: #ffcc80;
+  background: rgba(34, 30, 22, 0.92);
+}
+
+.pp-stat-year-chip:hover .pp-year-icon {
+  color: #ffb347 !important;
+}
+
+.pp-stat-year-chip--current {
+  border-color: rgba(255, 179, 71, 0.72);
+  color: #ffcc80;
+  background: rgba(34, 28, 16, 0.88);
+}
+
+.pp-stat-year-chip--current .pp-year-icon {
+  color: #ffb347 !important;
+}
+
+.pp-stat-pp {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #ffb347;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 /* SKELETON LOADING */
 .pp-record-skeleton {
   display: flex;
   gap: 10px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 179, 71, 0.14);
+  padding: 9px 11px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   animation: skelPulse 1.5s ease-in-out infinite;
 }
 
@@ -1673,7 +1765,7 @@ export default PpRecordsSidebar;
 .skel-avatar {
   width: 44px;
   height: 44px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1687,7 +1779,7 @@ export default PpRecordsSidebar;
 
 .skel-line {
   height: 9px;
-  border-radius: 4px;
+  border-radius: 2px;
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1722,7 +1814,7 @@ export default PpRecordsSidebar;
 
 .skel-pp {
   width: 48px;
-  background: rgba(255, 179, 71, 0.18);
+  background: rgba(255, 179, 71, 0.16);
 }
 
 @keyframes skelPulse {
@@ -1743,5 +1835,33 @@ export default PpRecordsSidebar;
   .pp-records-list {
     max-height: 380px;
   }
+}
+</style>
+
+<style lang="scss">
+.pp-date-tooltip {
+  opacity: 1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.62) !important;
+}
+
+.pp-date-tip {
+  text-align: center;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp-date-tip-main {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.pp-date-tip-sub {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.62);
+  margin-top: 1px;
 }
 </style>

@@ -30,7 +30,8 @@ const KV_DAILY_LATEST_KEY = 'daily_latest_v1';
 const KV_YEARLY_BASELINE_LEGACY_KEY = 'yearly_baseline_v1';
 const KV_YEARLY_BASELINE_PREFIX = 'yearly_baseline_';
 const KV_YEAR_END_ARCHIVE_PREFIX = 'yearly_yearend_';
-const KV_YEARLY_CACHE_KEY = 'yearly_performance_v2';
+const KV_YEARLY_CACHE_KEY = 'yearly_performance_v4';
+const COVER_VERSION = 2;
 const KV_VIEWS_KEY = 'page_views_v1';
 const KV_VIEW_DEDUPE_PREFIX = 'view_dedupe_v1:';
 const VIEW_COOLDOWN_SECONDS = 86400; // 24 hours per unique visitor
@@ -212,10 +213,14 @@ async function fetchCountryRankings(country, pageCount, token) {
       const user = entry && entry.user;
       if (!user || !user.id) continue;
 
+      const coverObj = user.cover || {};
+      const coverUrl = coverObj.url || user.cover_url || coverObj.custom_url || '';
+
       players.push({
         id: user.id,
         username: user.username,
         avatarUrl: user.avatar_url || `https://a.ppy.sh/${user.id}`,
+        coverUrl,
         profileUrl: `https://osu.ppy.sh/users/${user.id}`,
         globalRank: typeof entry.global_rank === 'number' ? entry.global_rank : null,
         countryRank: (page - 1) * 50 + (idx + 1),
@@ -291,6 +296,7 @@ function computeDiffList(baselinePlayersMap, livePlayers, seedMissingIntoMap) {
       id: current.id,
       username: current.username,
       avatarUrl: current.avatarUrl,
+      coverUrl: current.coverUrl || '',
       profileUrl: current.profileUrl,
       globalRank: current.globalRank,
       globalRankDiff,
@@ -361,6 +367,7 @@ async function computeAndStoreDailyPerformance(env, country, livePlayers) {
       toDate: todayMyt,
       timezone: 'UTC+8',
       mode: 'midnight_summary',
+      coverVersion: COVER_VERSION,
       baselineCapturedAt: baseline.capturedAt,
       updatedAt: nowIso,
       scannedPlayers: livePlayers.length,
@@ -389,6 +396,7 @@ async function computeAndStoreDailyPerformance(env, country, livePlayers) {
     date: todayMyt,
     timezone: 'UTC+8',
     mode: 'live_today',
+    coverVersion: COVER_VERSION,
     baselineCapturedAt: baseline.capturedAt,
     updatedAt: nowIso,
     scannedPlayers: livePlayers.length,
@@ -631,11 +639,45 @@ function getYearlyPages(env) {
   return Math.min(MAX_RANKING_PAGES, Math.max(1, parseInt(env.YEARLY_SCAN_PAGES || '3', 10) || 3));
 }
 
+async function enrichUserCovers(players, token) {
+  const missing = players.filter((p) => p && p.id && !p.coverUrl);
+  if (missing.length === 0) return;
+
+  const coverById = new Map();
+  for (let i = 0; i < missing.length; i += 50) {
+    const chunk = missing.slice(i, i + 50);
+    try {
+      const qs = chunk.map((p) => `ids[]=${encodeURIComponent(p.id)}`).join('&');
+      const data = await osuGet(`/users?${qs}`, token);
+      const userList = Array.isArray(data) ? data : (data && Array.isArray(data.users) ? data.users : []);
+      for (const u of userList) {
+        if (!u || !u.id) continue;
+        const coverObj = u.cover || {};
+        // Always prefer cover.url (currently active cover, including default osu! covers) over stale custom_url
+        const url = coverObj.url || u.cover_url || coverObj.custom_url || '';
+        if (url) {
+          coverById.set(u.id, url);
+        }
+      }
+    } catch (err) {
+      console.error('User cover batch fetch failed:', err.message);
+    }
+  }
+
+  for (const p of players) {
+    if (!p.coverUrl) {
+      const url = coverById.get(p.id);
+      if (url) p.coverUrl = url;
+    }
+  }
+}
+
 async function refreshDailyOnly(env) {
   const country = (env.COUNTRY_CODE || 'MY').toUpperCase();
   const dailyPages = getDailyPages(env);
   const token = await getAccessToken(env);
   const rankedPlayers = await fetchCountryRankings(country, dailyPages, token);
+  await enrichUserCovers(rankedPlayers, token);
   return computeAndStoreDailyPerformance(env, country, rankedPlayers);
 }
 
@@ -652,27 +694,38 @@ async function updateOwnYearEndArchive(env, country, livePlayers) {
   const archiveKey = `${KV_YEAR_END_ARCHIVE_PREFIX}${currentYear}`;
 
   let archive = hasKv ? await readKvJson(env, archiveKey) : memoryYearlyState.archive;
-  const existingCount = archive && archive.players ? Object.keys(archive.players).length : 0;
+  const existingPlayers = archive && archive.players && typeof archive.players === 'object'
+    ? archive.players
+    : {};
+  const existingCount = Object.keys(existingPlayers).length;
+  const coverUpgradeNeeded =
+    livePlayers.some((p) => Boolean(p.coverUrl)) &&
+    (!archive || archive.coverVersion !== COVER_VERSION);
+  const newlyAddedCovers = livePlayers.some(
+    (p) => p.coverUrl && (!existingPlayers[String(p.id)] || existingPlayers[String(p.id)].coverUrl !== p.coverUrl)
+  );
 
-  // Write once per MYT calendar day (or immediately if first run / expanded to 150 players)
+  // Write once per MYT calendar day (or immediately if first run / expanded / covers updated)
   if (
     archive &&
     archive.year === currentYear &&
     archive.date === todayMyt &&
-    existingCount >= livePlayers.length
+    existingCount >= livePlayers.length &&
+    !coverUpgradeNeeded &&
+    !newlyAddedCovers
   ) {
     memoryYearlyState.archive = archive;
     return archive;
   }
 
-  const mergedPlayers = archive && archive.players && typeof archive.players === 'object'
-    ? { ...archive.players }
-    : {};
+  const mergedPlayers = { ...existingPlayers };
 
   for (const p of livePlayers) {
+    const prev = mergedPlayers[String(p.id)] || {};
     mergedPlayers[String(p.id)] = {
       id: p.id,
       username: p.username,
+      coverUrl: p.coverUrl || prev.coverUrl || '',
       pp: p.pp,
       globalRank: p.globalRank,
       countryRank: p.countryRank,
@@ -686,6 +739,9 @@ async function updateOwnYearEndArchive(env, country, livePlayers) {
     country,
     year: currentYear,
     date: todayMyt,
+    coverVersion: livePlayers.some((p) => Boolean(p.coverUrl))
+      ? COVER_VERSION
+      : (archive && archive.coverVersion) || 1,
     firstCapturedDate: (archive && archive.firstCapturedDate) || todayMyt,
     updatedAt: nowIso,
     trackedPlayers: Object.keys(mergedPlayers).length,
@@ -909,8 +965,12 @@ async function computeAndStoreYearlyPerformance(
   let missingCount = 0;
   let approxCount = 0;
 
+  const archivePlayersMap = (ownArchive && ownArchive.players) || {};
+
   for (const current of livePlayers) {
     const base = baseline.players[String(current.id)];
+    const archivedEntry = archivePlayersMap[String(current.id)];
+    const resolvedCoverUrl = current.coverUrl || (archivedEntry && archivedEntry.coverUrl) || '';
 
     if (!base || base.missing) {
       missingCount++;
@@ -918,6 +978,7 @@ async function computeAndStoreYearlyPerformance(
         id: current.id,
         username: current.username,
         avatarUrl: current.avatarUrl,
+        coverUrl: resolvedCoverUrl,
         profileUrl: current.profileUrl,
         globalRank: current.globalRank,
         globalRankDiff: 0,
@@ -973,6 +1034,7 @@ async function computeAndStoreYearlyPerformance(
       id: current.id,
       username: current.username,
       avatarUrl: current.avatarUrl,
+      coverUrl: resolvedCoverUrl,
       profileUrl: current.profileUrl,
       globalRank: current.globalRank,
       globalRankDiff,
@@ -1008,6 +1070,7 @@ async function computeAndStoreYearlyPerformance(
     year: currentYear,
     prevYear,
     source: baseline.source || 'osutrack',
+    coverVersion: COVER_VERSION,
     updatedAt: nowIso,
     scannedPlayers: livePlayers.length,
     missingCount,
@@ -1042,6 +1105,7 @@ async function refreshYearlyOnly(env, forceReseed = false) {
   const yearlyPages = getYearlyPages(env);
   const token = await getAccessToken(env);
   const rankedPlayers = await fetchCountryRankings(country, yearlyPages, token);
+  await enrichUserCovers(rankedPlayers, token);
   return computeAndStoreYearlyPerformance(env, country, rankedPlayers, {
     allowOsuTrackSeed: true,
     forceReseed,
@@ -1058,6 +1122,9 @@ async function refreshAllAndStore(env) {
   const allRankedPlayers = await fetchCountryRankings(country, fetchPages, token);
   const dailyPlayers = allRankedPlayers.slice(0, dailyPages * 50);
   const yearlyPlayers = allRankedPlayers.slice(0, yearlyPages * 50);
+
+  // Fetch active profile covers (cover.url) for Top 50 daily players in 1 batch call (47/50 subrequests total)
+  await enrichUserCovers(dailyPlayers, token);
 
   // Update daily performance snapshot (Top 50) + midnight publish if 12:00 AM MYT rolled over
   const dailyPayload = await computeAndStoreDailyPerformance(env, country, dailyPlayers);
@@ -1401,18 +1468,30 @@ export default {
         }
 
         // Prefer published midnight summary (yesterday's full 24h performance); fall back to Day-1 live
-        const publishedRaw = !wantLive ? await env.PP_RECORDS_KV.get(KV_DAILY_PUBLISHED_KEY) : null;
-        const raw = publishedRaw || (await env.PP_RECORDS_KV.get(KV_DAILY_LIVE_KEY));
-        if (raw) {
-          return new Response(raw, {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Cache-Control': 'public, max-age=300, stale-while-revalidate=1800',
-              'X-Cache': publishedRaw ? 'KV-PUBLISHED' : 'KV-LIVE',
-              ...getCorsHeaders(env),
-            },
+        const publishedObj = !wantLive ? await readKvJson(env, KV_DAILY_PUBLISHED_KEY) : null;
+        const cachedObj = publishedObj || (await readKvJson(env, KV_DAILY_LIVE_KEY));
+        if (cachedObj && cachedObj.coverVersion === COVER_VERSION) {
+          return jsonResponse(cachedObj, env, 200, {
+            'Cache-Control': 'public, max-age=300, stale-while-revalidate=1800',
+            'X-Cache': publishedObj ? 'KV-PUBLISHED' : 'KV-LIVE',
           });
+        }
+        if (publishedObj && publishedObj.coverVersion !== COVER_VERSION) {
+          try {
+            const token = await getAccessToken(env);
+            if (Array.isArray(publishedObj.players) && publishedObj.players.length > 0) {
+              for (const p of publishedObj.players) p.coverUrl = '';
+              await enrichUserCovers(publishedObj.players, token);
+            }
+            publishedObj.coverVersion = COVER_VERSION;
+            await env.PP_RECORDS_KV.put(KV_DAILY_PUBLISHED_KEY, JSON.stringify(publishedObj));
+            return jsonResponse(publishedObj, env, 200, {
+              'Cache-Control': 'public, max-age=300, stale-while-revalidate=1800',
+              'X-Cache': 'KV-PUBLISHED-UPGRADED',
+            });
+          } catch (_) {
+            // Fall through to refreshDailyOnly
+          }
         }
       }
 

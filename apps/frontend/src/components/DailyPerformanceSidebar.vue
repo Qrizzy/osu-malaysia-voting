@@ -1,31 +1,31 @@
 <template>
   <aside class="dp-wrapper">
-    <div class="dp-header d-flex align-center justify-center mb-2">
-      <v-icon small color="#ffb347" class="mr-1 flex-shrink-0">mdi-trending-up</v-icon>
-      <h2 class="dp-title font-weight-bold mb-0">
-        {{ scopeMode === 'yearly' ? 'Yearly Performance' : 'Daily Performance' }}
-      </h2>
-      <span v-if="scopeMode === 'daily' && dateLabel" class="dp-date-pill ml-2">{{ dateLabel }}</span>
-      <button
-        type="button"
-        class="dp-year-toggle ml-2"
-        :class="{ 'dp-year-toggle--active': scopeMode === 'yearly' }"
-        :aria-pressed="String(scopeMode === 'yearly')"
-        :title="scopeMode === 'yearly' ? 'Switch back to Daily Performance' : `Show ${currentYear} Yearly Performance`"
-        @click="toggleScopeMode"
-      >
-        {{ currentYear }}
-      </button>
-    </div>
-
     <div class="dp-panel">
-      <!-- Compact Sort Toolbar -->
+      <!-- Integrated Material Card Header -->
+      <div class="dp-header">
+        <div class="dp-header-left">
+          <v-icon small color="#ffb347" class="mr-2 flex-shrink-0">mdi-trending-up</v-icon>
+          <h2 class="dp-title mb-0">
+            {{ scopeMode === 'yearly' ? 'Yearly Performance' : 'Daily Performance' }}
+          </h2>
+          <span v-if="scopeMode === 'daily' && dateLabel" class="dp-date-text ml-2">{{ dateLabel }}</span>
+        </div>
+        <button
+          type="button"
+          class="dp-year-toggle"
+          :class="{ 'dp-year-toggle--active': scopeMode === 'yearly' }"
+          :aria-pressed="String(scopeMode === 'yearly')"
+          :title="scopeMode === 'yearly' ? 'Switch back to Daily Performance' : `Show ${currentYear} Yearly Performance`"
+          @click="toggleScopeMode"
+        >
+          {{ currentYear }}
+        </button>
+      </div>
+
+      <!-- Flat Material Sort Strip (matching Past.vue tabs) -->
       <div v-if="!activeLoading && activePlayers.length > 0" class="dp-toolbar">
-        <span class="dp-toolbar-label">
-          <v-icon x-small color="#ffb347" class="mr-1">mdi-sort</v-icon>
-          Sort
-        </span>
-        <div class="dp-sort-group" role="group" aria-label="Sort daily performance">
+        <span class="dp-toolbar-label">Sort</span>
+        <div class="dp-sort-group" role="group" aria-label="Sort performance">
           <button
             type="button"
             class="dp-sort-btn"
@@ -66,7 +66,7 @@
           :placeholder="`Search player or #rank (${activePlayers.length})...`"
           aria-label="Search yearly performance players"
         />
-        <span v-if="trimmedYearlySearch" class="dp-search-count">
+        <span v-if="trimmedYearlySearch || isRankRangeFiltered" class="dp-search-count">
           {{ sortedPlayers.length }}/{{ activePlayers.length }}
         </span>
         <button
@@ -76,6 +76,42 @@
           title="Clear search"
           aria-label="Clear search"
           @click="yearlySearch = ''"
+        >
+          <v-icon x-small color="#ffcc80">mdi-close</v-icon>
+        </button>
+      </div>
+
+      <!-- Yearly MY Rank Range Slider (1 - 150) -->
+      <div
+        v-if="scopeMode === 'yearly' && !activeLoading && activePlayers.length > 0"
+        class="dp-range-wrap"
+      >
+        <span
+          class="dp-range-label"
+          :class="{ 'dp-range-label--active': isRankRangeFiltered }"
+          :title="`Filter Malaysia rank #${yearlyRankRange[0]} to #${yearlyRankRange[1]}`"
+        >
+          #{{ yearlyRankRange[0] }}–#{{ yearlyRankRange[1] }}
+        </span>
+        <v-range-slider
+          v-model="yearlyRankRange"
+          :min="1"
+          :max="yearlyMaxRank"
+          :step="1"
+          dense
+          hide-details
+          color="#ffb347"
+          track-color="rgba(255, 255, 255, 0.16)"
+          class="dp-range-slider"
+          aria-label="Filter Malaysia rank range"
+        ></v-range-slider>
+        <button
+          v-if="isRankRangeFiltered"
+          type="button"
+          class="dp-search-clear"
+          title="Reset rank range (1–150)"
+          aria-label="Reset rank range"
+          @click="resetRankRange"
         >
           <v-icon x-small color="#ffcc80">mdi-close</v-icon>
         </button>
@@ -132,14 +168,29 @@
             {
               'dp-card--rank-down': isRankDownOnly(player),
               'dp-card--missing': Boolean(player.missingData),
+              'dp-card--has-cover': Boolean(player.coverUrl),
             }
           ]"
           :title="buildCardTooltip(player)"
         >
+          <!-- Player Profile Cover Background (85% dim, no blur) -->
+          <div
+            v-if="player.coverUrl"
+            class="dp-row-bg"
+            :style="{ backgroundImage: `url(${player.coverUrl})` }"
+          ></div>
+          <div
+            v-if="player.coverUrl"
+            class="dp-row-overlay"
+          ></div>
+
           <div class="dp-card-content">
-            <!-- Left Column: Player Name + Square Avatar (matching PpRecordsSidebar) -->
+            <!-- Left Column: Player Name + Square Avatar -->
             <div class="dp-player-col">
-              <span class="dp-player-name" :title="player.username">
+              <span
+                :class="['dp-player-name', { 'dp-player-name--wrap': isMultiWord(player.username) }]"
+                :title="player.username"
+              >
                 {{ player.username }}
               </span>
               <div class="dp-avatar-box">
@@ -262,21 +313,25 @@
         </a>
       </div>
 
-      <!-- Filtered Search Empty State -->
+      <!-- Filtered Search / Range Empty State -->
       <div
-        v-else-if="scopeMode === 'yearly' && activePlayers.length > 0 && trimmedYearlySearch"
+        v-else-if="scopeMode === 'yearly' && activePlayers.length > 0 && (trimmedYearlySearch || isRankRangeFiltered)"
         class="dp-empty-state pa-4 text-center"
       >
         <v-icon size="28" color="#ffb347" class="mb-2">mdi-account-search-outline</v-icon>
         <div class="subtitle-2 white--text font-weight-bold mb-1">
-          No players match "{{ trimmedYearlySearch }}"
+          {{
+            trimmedYearlySearch
+              ? `No players match "${trimmedYearlySearch}"`
+              : `No players in MY #${yearlyRankRange[0]}–#${yearlyRankRange[1]}`
+          }}
         </div>
         <button
           type="button"
           class="dp-clear-search-btn mt-2"
-          @click="yearlySearch = ''"
+          @click="resetYearlyFilters"
         >
-          Clear search
+          Reset filters
         </button>
       </div>
 
@@ -302,6 +357,7 @@ export interface DailyPlayerEntry {
   id: number;
   username: string;
   avatarUrl: string;
+  coverUrl?: string;
   profileUrl?: string;
   globalRank: number | null;
   globalRankDiff: number;
@@ -326,6 +382,7 @@ const PREVIEW_DAILY_PLAYERS: DailyPlayerEntry[] = [
     id: 15271985,
     username: 'AHotDawg',
     avatarUrl: 'https://a.ppy.sh/15271985',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c1.jpg',
     globalRank: 1385,
     globalRankDiff: 35,
     countryRank: 22,
@@ -342,6 +399,7 @@ const PREVIEW_DAILY_PLAYERS: DailyPlayerEntry[] = [
     id: 8226107,
     username: 'Chiyuu',
     avatarUrl: 'https://a.ppy.sh/8226107',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c2.jpg',
     globalRank: 2410,
     globalRankDiff: 18,
     countryRank: 34,
@@ -358,6 +416,7 @@ const PREVIEW_DAILY_PLAYERS: DailyPlayerEntry[] = [
     id: 4504101,
     username: 'SampleGainer',
     avatarUrl: 'https://a.ppy.sh/4504101',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c3.jpg',
     globalRank: 812,
     globalRankDiff: 4,
     countryRank: 9,
@@ -374,6 +433,7 @@ const PREVIEW_DAILY_PLAYERS: DailyPlayerEntry[] = [
     id: 3633477,
     username: 'RankDroppedMY',
     avatarUrl: 'https://a.ppy.sh/3633477',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c4.jpg',
     globalRank: 1402,
     globalRankDiff: -3,
     countryRank: 23,
@@ -393,6 +453,7 @@ const PREVIEW_YEARLY_PLAYERS: DailyPlayerEntry[] = [
     id: 15271985,
     username: 'AHotDawg',
     avatarUrl: 'https://a.ppy.sh/15271985',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c1.jpg',
     globalRank: 1385,
     globalRankDiff: 1284,
     countryRank: 22,
@@ -411,8 +472,9 @@ const PREVIEW_YEARLY_PLAYERS: DailyPlayerEntry[] = [
   },
   {
     id: 8226107,
-    username: 'Chiyuu',
+    username: 'Inugami Korone',
     avatarUrl: 'https://a.ppy.sh/8226107',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c2.jpg',
     globalRank: 2410,
     globalRankDiff: 612,
     countryRank: 34,
@@ -433,6 +495,7 @@ const PREVIEW_YEARLY_PLAYERS: DailyPlayerEntry[] = [
     id: 4504101,
     username: 'SampleGainer',
     avatarUrl: 'https://a.ppy.sh/4504101',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c3.jpg',
     globalRank: 812,
     globalRankDiff: -120,
     countryRank: 9,
@@ -451,8 +514,9 @@ const PREVIEW_YEARLY_PLAYERS: DailyPlayerEntry[] = [
   },
   {
     id: 3633477,
-    username: 'NoTrackMY',
+    username: 'Curren Bouquet',
     avatarUrl: 'https://a.ppy.sh/3633477',
+    coverUrl: 'https://osu.ppy.sh/images/headers/profile-covers/c4.jpg',
     globalRank: 1402,
     globalRankDiff: 0,
     countryRank: 23,
@@ -491,8 +555,21 @@ class DailyPerformanceSidebar extends Vue {
   yearlyNeedsDeploy = false;
   yearlySeedingRemaining = 0;
   yearlySearch = '';
+  yearlyRankRange: [number, number] = [1, 150];
 
   sortBy: 'gains' | 'ranks' | 'alpha' = 'gains';
+
+  get yearlyMaxRank(): number {
+    const highest = this.yearlyPlayers.reduce(
+      (max, p) => Math.max(max, Number(p.countryRank) || 0),
+      150
+    );
+    return Math.max(150, highest);
+  }
+
+  get isRankRangeFiltered(): boolean {
+    return this.yearlyRankRange[0] > 1 || this.yearlyRankRange[1] < this.yearlyMaxRank;
+  }
 
   get trimmedYearlySearch(): string {
     return (this.yearlySearch || '').trim();
@@ -513,15 +590,22 @@ class DailyPerformanceSidebar extends Vue {
   get sortedPlayers(): DailyPlayerEntry[] {
     let list = [...this.activePlayers];
 
-    if (this.scopeMode === 'yearly' && this.trimmedYearlySearch) {
-      const q = this.trimmedYearlySearch.toLowerCase();
-      const rankQuery = q.startsWith('#') ? q.slice(1).trim() : '';
-      list = list.filter((p) => {
-        if (rankQuery && /^\d+$/.test(rankQuery)) {
-          return String(p.countryRank) === rankQuery;
-        }
-        return (p.username || '').toLowerCase().includes(q);
-      });
+    if (this.scopeMode === 'yearly') {
+      const [minRank, maxRank] = this.yearlyRankRange;
+      if (minRank > 1 || maxRank < this.yearlyMaxRank) {
+        list = list.filter((p) => p.countryRank >= minRank && p.countryRank <= maxRank);
+      }
+
+      if (this.trimmedYearlySearch) {
+        const q = this.trimmedYearlySearch.toLowerCase();
+        const rankQuery = q.startsWith('#') ? q.slice(1).trim() : '';
+        list = list.filter((p) => {
+          if (rankQuery && /^\d+$/.test(rankQuery)) {
+            return String(p.countryRank) === rankQuery;
+          }
+          return (p.username || '').toLowerCase().includes(q);
+        });
+      }
     }
     if (this.sortBy === 'ranks') {
       list.sort((a, b) => a.countryRank - b.countryRank);
@@ -614,6 +698,15 @@ class DailyPerformanceSidebar extends Vue {
     await this.loadDailyPerformance();
   }
 
+  resetRankRange() {
+    this.yearlyRankRange = [1, this.yearlyMaxRank];
+  }
+
+  resetYearlyFilters() {
+    this.yearlySearch = '';
+    this.resetRankRange();
+  }
+
   async toggleScopeMode() {
     this.scopeMode = this.scopeMode === 'yearly' ? 'daily' : 'yearly';
     if (this.scopeMode === 'yearly' && !this.yearlyLoaded && !this.yearlyLoading) {
@@ -669,10 +762,13 @@ class DailyPerformanceSidebar extends Vue {
       let res = await axios.get(yearlyUrl, { timeout: 25000 });
       let data = res.data || {};
 
-      // Bypass stale browser HTTP cache if an old pre-deploy response was cached
-      if (!Array.isArray(data.players)) {
+      // Bypass stale browser HTTP cache if an old pre-deploy response (or coverVersion < 2) was cached
+      const needsFresh =
+        !Array.isArray(data.players) ||
+        Number(data.coverVersion || 0) < 2;
+      if (needsFresh) {
         const sep = yearlyUrl.includes('?') ? '&' : '?';
-        res = await axios.get(`${yearlyUrl}${sep}_=${Date.now()}`, { timeout: 25000 });
+        res = await axios.get(`${yearlyUrl}${sep}cv=2&_=${Date.now()}`, { timeout: 25000 });
         data = res.data || {};
       }
 
@@ -761,8 +857,19 @@ class DailyPerformanceSidebar extends Vue {
         (typeof cfg.apiUrl === 'string' ? this.toDailyUrl(cfg.apiUrl) : '');
 
       if (runtimeDailyUrl && runtimeDailyUrl !== directUrl) {
-        const liveRes = await axios.get(runtimeDailyUrl, { timeout: 10000 });
-        const data = liveRes.data || {};
+        let liveRes = await axios.get(runtimeDailyUrl, { timeout: 10000 });
+        let data = liveRes.data || {};
+        if (Number(data.coverVersion || 0) < 2) {
+          try {
+            const sep = runtimeDailyUrl.includes('?') ? '&' : '?';
+            liveRes = await axios.get(`${runtimeDailyUrl}${sep}cv=2`, { timeout: 10000 });
+            if (liveRes.data && Array.isArray(liveRes.data.players)) {
+              data = liveRes.data;
+            }
+          } catch (_) {
+            // Keep initial response
+          }
+        }
         this.hasKv = data.hasKv !== false;
         this.reportDate = typeof data.date === 'string' ? data.date : '';
         this.reportToDate = typeof data.toDate === 'string' ? data.toDate : '';
@@ -779,6 +886,10 @@ class DailyPerformanceSidebar extends Vue {
       this.error = true;
       this.loading = false;
     }
+  }
+
+  isMultiWord(name: string): boolean {
+    return /\s/.test((name || '').trim());
   }
 
   isRankDownOnly(player: DailyPlayerEntry): boolean {
@@ -899,66 +1010,85 @@ export default DailyPerformanceSidebar;
   flex-direction: column;
 }
 
+.dp-panel {
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
 .dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  height: 38px;
+  background: #272727;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
   user-select: none;
 }
 
+.dp-header-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .dp-title {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  font-weight: 500;
   line-height: 1.3;
-  color: #ffcc80;
-  letter-spacing: 0.25px;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+  letter-spacing: 0.15px;
   white-space: nowrap;
 }
 
-.dp-date-pill {
-  font-size: 0.64rem;
-  font-weight: 700;
-  color: #ffcc80;
-  background: rgba(28, 22, 12, 0.88);
-  border: 1px solid rgba(255, 179, 71, 0.4);
-  border-radius: 999px;
-  padding: 1px 6px;
-  line-height: 1.4;
+.dp-date-text {
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.52);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .dp-year-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #9e9eb0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 5px;
-  padding: 2px 7px;
-  line-height: 1.3;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  padding: 2px 8px;
+  line-height: 1.35;
   cursor: pointer;
   outline: none;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.45);
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .dp-year-toggle:hover {
   color: #ffcc80;
   border-color: #ffb347;
-  background: rgba(28, 22, 12, 0.88);
-}
-
-.dp-year-toggle:active {
-  transform: translateY(1px);
+  background: rgba(255, 179, 71, 0.1);
 }
 
 .dp-year-toggle--active {
   background: #ffb347;
   border-color: #ffb347;
   color: #1a1a1a;
-  box-shadow: 0 0 10px rgba(255, 179, 71, 0.42);
+  font-weight: 700;
 }
 
 .dp-year-toggle--active:hover {
@@ -967,94 +1097,83 @@ export default DailyPerformanceSidebar;
   color: #1a1a1a;
 }
 
-.dp-panel {
-  background: rgba(16, 16, 22, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 179, 71, 0.38);
-  border-radius: 12px;
-  padding: 8px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  max-height: 100%;
-}
-
+/* FLAT MATERIAL SORT STRIP */
 .dp-toolbar {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 6px;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  background: #222222;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
 
 .dp-toolbar-label {
   display: inline-flex;
   align-items: center;
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #b4b6c4;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
 }
 
 .dp-sort-group {
   display: inline-flex;
-  align-items: center;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 179, 71, 0.28);
-  border-radius: 6px;
-  padding: 2px;
+  align-items: stretch;
   gap: 2px;
 }
 
 .dp-sort-btn {
-  padding: 2px 8px;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
   border: none;
+  border-bottom: 2px solid transparent;
   background: transparent;
-  color: #c8cad6;
-  font-size: 0.68rem;
-  font-weight: 700;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 0.72rem;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .dp-sort-btn:hover {
   color: #ffffff;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .dp-sort-btn--active {
-  background: #ffb347;
-  color: #1a1a1a;
+  color: #ffb347;
+  border-bottom-color: #ffb347;
 }
 
 .dp-sort-btn--active:hover {
-  color: #1a1a1a;
+  color: #ffcc80;
 }
 
-/* YEARLY SEARCH BAR & SEEDING INDICATOR */
+/* FLUSH SEARCH BAR & SEEDING STRIP */
 .dp-search-wrap {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 7px;
-  margin-bottom: 6px;
-  border-radius: 6px;
-  background: rgba(12, 12, 18, 0.85);
-  border: 1px solid rgba(255, 179, 71, 0.28);
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 12px;
+  background: #191919;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.15s ease;
 }
 
 .dp-search-wrap:focus-within {
-  border-color: #ffb347;
-  box-shadow: 0 0 0 1px rgba(255, 179, 71, 0.22);
+  border-bottom-color: #ffb347;
 }
 
 .dp-search-icon {
   flex-shrink: 0;
+  opacity: 0.8;
 }
 
 .dp-search-input {
@@ -1063,50 +1182,107 @@ export default DailyPerformanceSidebar;
   background: transparent;
   border: none;
   outline: none;
-  color: #f3f4f6;
-  font-size: 0.7rem;
-  font-weight: 600;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 400;
   line-height: 1.3;
 }
 
 .dp-search-input::placeholder {
-  color: #8f8fa3;
+  color: rgba(255, 255, 255, 0.42);
 }
 
 .dp-search-count {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: #ffcc80;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
   white-space: nowrap;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .dp-search-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
   border: none;
-  background: rgba(255, 179, 71, 0.16);
+  background: transparent;
   cursor: pointer;
   outline: none;
   flex-shrink: 0;
 }
 
 .dp-search-clear:hover {
-  background: rgba(255, 179, 71, 0.32);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* YEARLY MY RANK RANGE SLIDER (1 - 150) */
+.dp-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px 0 12px;
+  background: #1b1b1b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.dp-range-label {
+  min-width: 56px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-range-label--active {
+  color: #ffb347;
+}
+
+.dp-range-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.dp-range-slider ::v-deep .v-input__slot {
+  margin-bottom: 0 !important;
+}
+
+.dp-range-slider ::v-deep .v-slider--horizontal {
+  min-height: 20px !important;
+  margin-left: 4px !important;
+  margin-right: 4px !important;
+}
+
+.dp-range-slider ::v-deep .v-slider__thumb {
+  width: 10px !important;
+  height: 10px !important;
+  left: -5px !important;
+}
+
+.dp-range-slider ::v-deep .v-slider__thumb::before {
+  width: 22px !important;
+  height: 22px !important;
+  left: -6px !important;
+  top: -6px !important;
 }
 
 .dp-clear-search-btn {
-  padding: 4px 12px;
-  border-radius: 6px;
+  padding: 5px 14px;
+  border-radius: 4px;
   border: none;
   background: #ffb347;
   color: #1a1a1a;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.74rem;
+  font-weight: 500;
   cursor: pointer;
   outline: none;
 }
@@ -1119,14 +1295,12 @@ export default DailyPerformanceSidebar;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: #ffcc80;
-  background: rgba(42, 30, 12, 0.75);
-  border: 1px solid rgba(255, 179, 71, 0.35);
-  border-radius: 6px;
-  padding: 3px 8px;
-  margin-bottom: 6px;
+  font-size: 0.68rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.72);
+  background: #24221d;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
   flex-shrink: 0;
 }
 
@@ -1143,82 +1317,104 @@ export default DailyPerformanceSidebar;
 .dp-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   flex: 1 1 auto;
   min-height: 0;
   max-height: 368px;
   overflow-y: auto;
-  padding-right: 4px;
 }
 
 .dp-list--with-search {
-  max-height: 337px;
+  max-height: 306px;
 }
 
 .dp-list::-webkit-scrollbar {
-  width: 5px;
+  width: 6px;
 }
 
 .dp-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
+  background: #1a1a1a;
 }
 
 .dp-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 179, 71, 0.45);
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
 }
 
 .dp-list::-webkit-scrollbar-thumb:hover {
-  background: #ffb347;
+  background: rgba(255, 179, 71, 0.7);
 }
 
-/* PLAYER CARD */
+/* FLAT LIST ROW (NO NESTED CARDS) */
 .dp-card {
   position: relative;
   display: block;
-  border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(255, 179, 71, 0.28);
-  background: linear-gradient(135deg, rgba(26, 24, 34, 0.92) 0%, rgba(18, 18, 25, 0.94) 100%);
-  padding: 6px 8px;
+  background: transparent;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 2px solid transparent;
   flex-shrink: 0;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color 0.14s ease, border-left-color 0.14s ease;
+}
+
+.dp-row-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.dp-row-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 18, 18, 0.85);
+  z-index: 1;
+  pointer-events: none;
+  transition: background-color 0.16s ease;
+}
+
+.dp-card--has-cover:hover .dp-row-overlay {
+  background: rgba(18, 18, 18, 0.78);
+}
+
+.dp-card:last-child {
+  border-bottom: none;
 }
 
 .dp-card:hover {
-  transform: translateY(-1px);
-  border-color: #ffb347;
-  box-shadow: 0 4px 16px rgba(255, 179, 71, 0.28);
+  background: rgba(255, 255, 255, 0.045);
+  border-left-color: #ffb347;
 }
 
 .dp-card--rank-down {
-  border-color: rgba(248, 113, 113, 0.34);
-  background: linear-gradient(135deg, rgba(32, 20, 24, 0.9) 0%, rgba(18, 18, 25, 0.94) 100%);
+  border-left-color: rgba(239, 83, 80, 0.7);
 }
 
 .dp-card--rank-down:hover {
-  border-color: rgba(248, 113, 113, 0.78);
-  box-shadow: 0 4px 16px rgba(248, 113, 113, 0.22);
+  background: rgba(239, 83, 80, 0.06);
+  border-left-color: #ef5350;
 }
 
 .dp-card--missing {
-  border-color: rgba(251, 146, 60, 0.34);
-  background: linear-gradient(135deg, rgba(28, 22, 22, 0.9) 0%, rgba(18, 18, 25, 0.94) 100%);
+  border-left-color: rgba(255, 183, 77, 0.55);
 }
 
 .dp-card--missing:hover {
-  border-color: rgba(251, 146, 60, 0.78);
-  box-shadow: 0 4px 16px rgba(251, 146, 60, 0.2);
+  background: rgba(255, 255, 255, 0.035);
+  border-left-color: #ffb74d;
 }
 
 .dp-card-content {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: stretch;
   gap: 10px;
 }
 
-/* LEFT COLUMN: PLAYER NAME + AVATAR */
+/* LEFT COLUMN: TIGHT MIDDLE-ALIGNED NAME + AVATAR */
 .dp-player-col {
   width: 60px;
   flex-shrink: 0;
@@ -1231,8 +1427,8 @@ export default DailyPerformanceSidebar;
 
 .dp-player-name {
   width: 100%;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 500;
   color: #ffffff;
   text-align: center;
   white-space: nowrap;
@@ -1241,19 +1437,24 @@ export default DailyPerformanceSidebar;
   line-height: 1.15;
 }
 
-.dp-avatar-box {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1.5px solid rgba(255, 179, 71, 0.55);
-  background: #121218;
-  flex-shrink: 0;
+.dp-player-name--wrap {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  line-height: 1.12;
 }
 
-.dp-card--rank-down .dp-avatar-box {
-  border-color: rgba(248, 113, 113, 0.55);
+.dp-avatar-box {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #121212;
+  flex-shrink: 0;
 }
 
 .dp-avatar-img {
@@ -1268,28 +1469,29 @@ export default DailyPerformanceSidebar;
   top: 2px;
   left: 2px;
   font-size: 0.58rem;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1;
   padding: 2px 4px;
-  border-radius: 4px;
-  background: rgba(14, 14, 20, 0.88);
+  border-radius: 2px;
+  background: rgba(18, 18, 18, 0.85);
   color: #ffcc80;
-  border: 1px solid rgba(255, 179, 71, 0.45);
+  font-variant-numeric: tabular-nums;
 }
 
-/* RIGHT COLUMN: STATS GRID + PP PILL */
+/* RIGHT COLUMN: CALM TABULAR STATS */
 .dp-stats-col {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  font-variant-numeric: tabular-nums;
 }
 
 .dp-stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 6px;
+  gap: 3px 8px;
 }
 
 .dp-stat-item {
@@ -1299,47 +1501,45 @@ export default DailyPerformanceSidebar;
 }
 
 .dp-stat-label {
-  font-size: 0.58rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.35px;
-  color: #9e9eb0;
-  line-height: 1.1;
+  font-size: 0.62rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.48);
+  line-height: 1.15;
 }
 
 .dp-stat-val-group {
   display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
 }
 
 .dp-stat-current {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #e4e4ec;
-  line-height: 1.2;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.25;
 }
 
 .dp-delta {
   font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1.2;
+  font-weight: 500;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
 .dp-delta--pos {
-  color: #4ade80;
+  color: #66bb6a;
 }
 
 .dp-delta--neg {
-  color: #f87171;
+  color: #ef5350;
 }
 
 .dp-delta--zero {
-  color: #8f8fa3;
+  color: rgba(255, 255, 255, 0.45);
 }
 
 /* BOTTOM ROW */
@@ -1348,97 +1548,82 @@ export default DailyPerformanceSidebar;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 5px;
   padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .dp-total-pp {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #d6d6e0;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.85);
   white-space: nowrap;
 }
 
 .dp-old-pp {
-  color: #9e9eb0;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.48);
+  font-weight: 400;
 }
 
 .dp-pp-arrow {
-  color: #ffb347;
-  font-size: 0.66rem;
+  color: rgba(255, 179, 71, 0.75);
+  font-size: 0.68rem;
 }
 
 .dp-new-pp {
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .dp-pp-badge {
-  font-size: 0.71rem;
-  font-weight: 900;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(28, 22, 12, 0.9);
-  border: 1px solid rgba(255, 179, 71, 0.65);
-  color: #ffcc80;
-  line-height: 1.25;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #ffb347;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .dp-pp-badge--neutral {
-  background: rgba(34, 24, 28, 0.85);
-  border-color: rgba(248, 113, 113, 0.45);
-  color: #fca5a5;
+  color: #ef5350;
 }
 
 .dp-bottom-badges {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .dp-warn-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 0.64rem;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 4px;
-  line-height: 1.25;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .dp-warn-badge--missing {
-  background: rgba(48, 22, 22, 0.88);
-  border: 1px solid rgba(248, 113, 113, 0.52);
-  color: #fca5a5;
+  color: #ef9a9a;
 }
 
 .dp-warn-flag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 3px;
-  border-radius: 4px;
-  background: rgba(42, 30, 12, 0.85);
-  border: 1px solid rgba(255, 179, 71, 0.55);
   line-height: 1;
+  opacity: 0.9;
 }
 
 /* SKELETON LOADING */
 .dp-skeleton {
   display: flex;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 179, 71, 0.14);
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   animation: dpSkelPulse 1.5s ease-in-out infinite;
 }
 
@@ -1452,9 +1637,9 @@ export default DailyPerformanceSidebar;
 }
 
 .dp-skel-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
+  width: 42px;
+  height: 42px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -1473,14 +1658,14 @@ export default DailyPerformanceSidebar;
 }
 
 .dp-skel-line {
-  height: 10px;
-  border-radius: 4px;
+  height: 9px;
+  border-radius: 2px;
   background: rgba(255, 255, 255, 0.08);
 }
 
 .dp-skel-name {
-  width: 56px;
-  height: 9px;
+  width: 52px;
+  height: 8px;
 }
 
 .dp-skel-stat {
@@ -1488,12 +1673,12 @@ export default DailyPerformanceSidebar;
 }
 
 .dp-skel-score {
-  width: 60px;
+  width: 64px;
 }
 
 .dp-skel-pp {
-  width: 58px;
-  background: rgba(255, 179, 71, 0.18);
+  width: 52px;
+  background: rgba(255, 179, 71, 0.16);
 }
 
 @keyframes dpSkelPulse {

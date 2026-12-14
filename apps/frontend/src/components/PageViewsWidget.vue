@@ -444,111 +444,114 @@ export default PageViewsWidget;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: rgba(15, 16, 24, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 179, 71, 0.45);
+  padding: 5px 14px;
+  border-radius: 4px;
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: #ffffff;
   cursor: pointer;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .pv-pill:hover,
 .pv-pill--active {
-  border-color: #ffb347;
-  background: rgba(24, 22, 30, 0.94);
-  box-shadow: 0 4px 20px rgba(255, 179, 71, 0.28);
+  border-color: rgba(255, 179, 71, 0.65);
+  background: #272727;
 }
 
 .pv-count {
-  font-size: 0.88rem;
-  font-weight: 800;
+  font-size: 0.84rem;
+  font-weight: 500;
   color: #ffffff;
   line-height: 1;
 }
 
 .pv-label {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: #b4b6c4;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.62);
   line-height: 1;
 }
 
-/* DOWNWARD POPOVER CARD */
+/* DOWNWARD POPOVER (MATTE MATERIAL SURFACE) */
 .pv-popover {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  width: 270px;
+  width: 264px;
   max-width: calc(100vw - 32px);
-  background: rgba(15, 16, 24, 0.96);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 179, 71, 0.35);
-  border-radius: 12px;
-  padding: 12px 14px 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
-  z-index: 40;
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  padding: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62);
+  z-index: 4;
+  font-variant-numeric: tabular-nums;
 }
 
 .pv-popover::before {
   content: '';
   position: absolute;
-  top: -12px;
+  top: -10px;
   left: 0;
   right: 0;
-  height: 12px;
+  height: 10px;
 }
 
 .pv-popover-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: #272727;
+  border-radius: 4px 4px 0 0;
 }
 
 .pv-popover-title {
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.7px;
-  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .pv-popover-total {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #9ca3af;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.56);
 }
 
 .pv-divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.09);
-  margin: 6px 0;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 0;
 }
 
 .pv-country-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 2px 0;
 }
 
 .pv-country-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pv-country-row:last-child {
+  border-bottom: none;
 }
 
 .pv-country-rank {
   width: 18px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #8f96a8;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.5);
   text-align: right;
   flex-shrink: 0;
 }
@@ -569,17 +572,17 @@ export default PageViewsWidget;
 .pv-country-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #f3f4f6;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pv-country-count {
-  font-size: 0.82rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 500;
   color: #ffffff;
   flex-shrink: 0;
 }
@@ -587,45 +590,45 @@ export default PageViewsWidget;
 .pv-view-all-btn {
   display: block;
   width: 100%;
-  margin-top: 4px;
-  padding: 4px 0 2px;
+  padding: 7px 12px;
   background: transparent;
   border: none;
-  color: #9ca3af;
-  font-size: 0.76rem;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.74rem;
+  font-weight: 500;
   text-align: center;
   cursor: pointer;
   outline: none;
-  transition: color 0.18s ease;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .pv-view-all-btn:hover {
-  color: #ffcc80;
+  color: #ffb347;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 /* DOWNWARD DROP TRANSITION */
 .pv-drop-enter-active,
 .pv-drop-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
 .pv-drop-enter,
 .pv-drop-leave-to {
   opacity: 0;
-  transform: translate(-50%, -6px);
+  transform: translate(-50%, -4px);
 }
 
-/* STATIC CLICKED POPOVER (VISITORS BY COUNTRY, 5 SCROLLABLE) */
+/* STATIC CLICKED POPOVER (VISITORS BY COUNTRY, 5 FLAT SCROLLABLE ROWS) */
 .pv-popover--pinned {
-  width: 324px;
+  width: 316px;
   max-width: calc(100vw - 28px);
   padding: 0;
-  border-radius: 14px;
-  border-color: rgba(255, 179, 71, 0.42);
-  background: rgba(15, 16, 24, 0.97);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
-  z-index: 45;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1e1e1e;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.68);
+  z-index: 4;
 }
 
 .pv-pinned-header {
@@ -633,8 +636,10 @@ export default PageViewsWidget;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 9px 12px;
+  background: #272727;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px 4px 0 0;
 }
 
 .pv-pinned-heading {
@@ -643,15 +648,15 @@ export default PageViewsWidget;
 
 .pv-pinned-title {
   font-size: 0.84rem;
-  font-weight: 800;
+  font-weight: 500;
   color: #ffffff;
   line-height: 1.2;
 }
 
 .pv-pinned-sub {
   font-size: 0.7rem;
-  font-weight: 500;
-  color: #9ca3af;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.56);
   line-height: 1.25;
   margin-top: 1px;
 }
@@ -662,14 +667,14 @@ export default PageViewsWidget;
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: 50%;
   border: none;
   background: transparent;
-  color: #9ca3af;
+  color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
   outline: none;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .pv-close-btn:hover {
@@ -678,35 +683,32 @@ export default PageViewsWidget;
 }
 
 .pv-pinned-body {
-  padding: 9px 10px;
+  padding: 0;
 }
 
 .pv-pinned-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  /* Exactly 5 rows visible (5 * 30px + 4 * 5px = 170px), scrollable beyond 5 */
+  /* Exactly 5 flat rows visible (5 * 34px = 170px), scrollable beyond 5 */
   max-height: 170px;
   overflow-y: auto;
-  padding-right: 3px;
 }
 
 .pv-pinned-list::-webkit-scrollbar {
-  width: 5px;
+  width: 6px;
 }
 
 .pv-pinned-list::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 4px;
+  background: #1a1a1a;
 }
 
 .pv-pinned-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 179, 71, 0.45);
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
 }
 
 .pv-pinned-list::-webkit-scrollbar-thumb:hover {
-  background: #ffb347;
+  background: rgba(255, 179, 71, 0.7);
 }
 
 .pv-pinned-row {
@@ -714,15 +716,18 @@ export default PageViewsWidget;
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   flex-shrink: 0;
   box-sizing: border-box;
+}
+
+.pv-pinned-row:last-child {
+  border-bottom: none;
 }
 
 .pv-pinned-bar {
@@ -730,14 +735,11 @@ export default PageViewsWidget;
   top: 0;
   left: 0;
   bottom: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 179, 71, 0.24) 0%,
-    rgba(255, 179, 71, 0.14) 100%
-  );
+  background: rgba(255, 179, 71, 0.12);
+  border-bottom: 2px solid rgba(255, 179, 71, 0.55);
   pointer-events: none;
   z-index: 0;
-  transition: width 0.25s ease;
+  transition: width 0.2s ease;
 }
 
 .pv-pinned-rank,
@@ -752,8 +754,8 @@ export default PageViewsWidget;
 .pv-pinned-rank {
   min-width: 22px;
   font-size: 0.74rem;
-  font-weight: 700;
-  color: #9ca3af;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.5);
   flex-shrink: 0;
 }
 
@@ -761,17 +763,17 @@ export default PageViewsWidget;
   flex: 1 1 auto;
   min-width: 0;
   font-size: 0.8rem;
-  font-weight: 700;
-  color: #f3f4f6;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pv-pinned-pct {
-  font-size: 0.73rem;
-  font-weight: 600;
-  color: #9ca3af;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.56);
   flex-shrink: 0;
 }
 
@@ -779,7 +781,7 @@ export default PageViewsWidget;
   min-width: 18px;
   text-align: right;
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 500;
   color: #ffffff;
   flex-shrink: 0;
 }
