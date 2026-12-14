@@ -13,6 +13,7 @@
     "build:frontend": "nx build frontend --prod",
     "build:prod": "nx build api --prod && nx build frontend --prod",
     "fetch:results": "node tools/fetch-osu-results.js",
+    "fetch:pp-records": "node tools/fetch-pp-records.js",
     "test": "nx test",
     "test:ci": "nx test api && nx test frontend",
     "lint": "nx workspace-lint && nx lint",

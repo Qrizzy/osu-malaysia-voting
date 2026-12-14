@@ -1,0 +1,24 @@
+name = "osumy-pp-records"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Refresh PP records automatically every 30 minutes
+[triggers]
+crons = ["*/30 * * * *"]
+
+[vars]
+COUNTRY_CODE = "MY"
+PLAYER_SCAN_LIMIT = "40"
+TOP_PLAYS_LIMIT = "20"
+# Restrict to "https://osumy.chiyuu.me" once deployed, or keep "*" for local dev + prod
+ALLOWED_ORIGIN = "*"
+# Optional: comma-separated osu! user IDs to always scan in addition to top 40 MY (e.g. "12345,67890")
+EXTRA_PLAYER_IDS = ""
+
+# Recommended for instant <10ms global responses via Cron Trigger:
+# 1. Run: npx wrangler kv namespace create PP_RECORDS_KV
+# 2. Uncomment the block below and paste your KV namespace id
+#
+# [[kv_namespaces]]
+# binding = "PP_RECORDS_KV"
+# id = "61e097f8ad1041d4856d322f2b10cecf"
